@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../models/wishlist_item.dart';
 import '../../services/user_session.dart';
 import 'account_forms.dart';
 import 'user_page.dart';
@@ -90,7 +91,7 @@ class WishlistPage extends StatefulWidget {
 }
 
 class _WishlistPageState extends State<WishlistPage> {
-  Future<Map<String, dynamic>>? _request;
+  Future<WishlistResult>? _request;
   int _page = 1;
   bool _busy = false;
   String? _error;
@@ -100,8 +101,7 @@ class _WishlistPageState extends State<WishlistPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (UserScope.of(context).user != null) {
-      _request ??= UserScope.of(context).api
-          .request('GET', 'wishlist/?page=$_page');
+      _request ??= UserScope.of(context).api.fetchWishlist(_page);
     }
   }
 
@@ -109,7 +109,8 @@ class _WishlistPageState extends State<WishlistPage> {
     final api = UserScope.of(context).api;
     setState(() {
       _page = page ?? _page;
-      _request = api.request('GET', 'wishlist/?page=$_page');
+      _error = null;
+      _request = api.fetchWishlist(_page);
     });
   }
 
@@ -146,7 +147,7 @@ class _WishlistPageState extends State<WishlistPage> {
           onPressed: _busy ? null : () => _mutate(_undoId!, restore: true),
           child: const Text('Urungkan penghapusan terakhir'),
         ),
-      FutureBuilder<Map<String, dynamic>>(
+      FutureBuilder<WishlistResult>(
         future: _request,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -164,7 +165,7 @@ class _WishlistPageState extends State<WishlistPage> {
             );
           }
           final data = snapshot.data;
-          final rows = (data?['results'] as List?) ?? [];
+          final rows = data?.items ?? [];
           return Column(
             children: [
               if (rows.isEmpty) ...[
@@ -181,41 +182,81 @@ class _WishlistPageState extends State<WishlistPage> {
               for (final row in rows)
                 Card(
                   child: ListTile(
-                    title: Text(row['title'] as String),
-                    subtitle: Text('Rp${row['price']} · ${row['condition']}'),
+                    leading: _WishlistPhoto(url: row.imageUrl),
+                    title: Text(row.title),
+                    subtitle: Text(
+                      [
+                        row.formattedPrice,
+                        if (row.condition.isNotEmpty) row.condition,
+                      ].join(' · '),
+                    ),
                     trailing: IconButton(
-                      tooltip: 'Hapus ${row['title']}',
+                      tooltip: 'Hapus ${row.title}',
                       icon: const Icon(Icons.favorite),
-                      onPressed: _busy ? null : () => _mutate(row['id'] as int),
+                      onPressed: _busy ? null : () => _mutate(row.id),
                     ),
                   ),
                 ),
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  TextButton(
-                    onPressed: !_busy && data?['previous'] != null
-                        ? () => _load(_page - 1)
-                        : null,
-                    child: const Text('Sebelumnya'),
-                  ),
-                  Text('Halaman $_page'),
-                  TextButton(
-                    onPressed: !_busy && data?['next'] != null
-                        ? () => _load(_page + 1)
-                        : null,
-                    child: const Text('Berikutnya'),
-                  ),
-                ],
+              TextButton.icon(
+                onPressed: _busy ? null : () => _load(),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Muat ulang wishlist'),
               ),
+              if (data?.hasPrevious == true || data?.hasNext == true)
+                Wrap(
+                  spacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: !_busy && data?.hasPrevious == true
+                          ? () => _load(_page - 1)
+                          : null,
+                      child: const Text('Sebelumnya'),
+                    ),
+                    Text('Halaman $_page'),
+                    TextButton(
+                      onPressed: !_busy && data?.hasNext == true
+                          ? () => _load(_page + 1)
+                          : null,
+                      child: const Text('Berikutnya'),
+                    ),
+                  ],
+                ),
             ],
           );
         },
       ),
     ],
   );
+}
+
+class _WishlistPhoto extends StatelessWidget {
+  const _WishlistPhoto({this.url});
+
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    const placeholder = Icon(Icons.checkroom_outlined);
+    final imageUrl = url;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: SizedBox.square(
+          dimension: 48,
+          child: imageUrl == null || imageUrl.isEmpty
+              ? placeholder
+              : Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => placeholder,
+                ),
+        ),
+      ),
+    );
+  }
 }
 
 class AccountSettingsPage extends StatefulWidget {

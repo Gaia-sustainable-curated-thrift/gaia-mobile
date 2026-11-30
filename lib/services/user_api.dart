@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/wishlist_item.dart';
+
 class UserApiException implements Exception {
   const UserApiException(this.message, [this.statusCode]);
   final String message;
@@ -25,6 +27,9 @@ class UserApi {
   final Uri _base;
   String? token;
   void Function()? onUnauthorized;
+
+  Future<WishlistResult> fetchWishlist(int page) async =>
+      WishlistResult.fromJson(await request('GET', 'wishlist/?page=$page'));
 
   Future<Map<String, dynamic>> request(
     String method,
