@@ -1,72 +1,361 @@
-
 import 'package:flutter/material.dart';
 
-class TransactionPage extends StatelessWidget {
+import '../models/transaction.dart';
+import '../services/transaction_api.dart';
+import '../services/user_session.dart';
+
+class TransactionPage extends StatefulWidget {
   const TransactionPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Transaksi Saya',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
-      body: DefaultTabController(
-        length: 4,
-        child: Column(
-          children: [
-            const TabBar(
-              isScrollable: true,
-              labelColor: Colors.green,
-              unselectedLabelColor: Colors.grey,
-              tabs: [
-                Tab(text: 'Semua'),
-                Tab(text: 'Menunggu'),
-                Tab(text: 'Dikirim'),
-                Tab(text: 'Selesai'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
+  State<TransactionPage> createState() => _TransactionPageState();
+}
+
+class _TransactionPageState extends State<TransactionPage> {
+  final TransactionApi _api = TransactionApi();
+
+  List<Transaction> _transactions = [];
+  bool _isLoading = true;
+  String? _error;
+  String? _loadedToken;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final session = UserScope.of(context);
+    final token = session.api.token;
+
+    if (token != _loadedToken) {
+      _loadedToken = token;
+      _loadTransactions(token);
+    }
+  }
+
+  Future<void> _loadTransactions(String? token) async {
+    if (token == null || token.isEmpty) {
+      setState(() {
+        _transactions = [];
+        _isLoading = false;
+        _error = 'Silakan login untuk melihat transaksi.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final transactions = await _api.fetchTransactions(token);
+
+      if (!mounted || token != _loadedToken) return;
+
+      setState(() {
+        _transactions = transactions;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted || token != _loadedToken) return;
+
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _api.close();
+    super.dispose();
+  }
+
+  String _formatPrice(int price) {
+    final digits = price.toString();
+    final buffer = StringBuffer();
+
+    for (int i = 0; i < digits.length; i++) {
+      buffer.write(digits[i]);
+
+      final remaining = digits.length - i - 1;
+      if (remaining > 0 && remaining % 3 == 0) {
+        buffer.write('.');
+      }
+    }
+
+    return 'Rp$buffer';
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return '-';
+
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+
+    return '$day/$month/${date.year}';
+  }
+
+  String _statusLabel(String status) {
+    switch (status) {
+      case 'awaiting_payment':
+        return 'Menunggu pembayaran';
+      case 'in_transit':
+        return 'Dikirim';
+      case 'completed':
+        return 'Selesai';
+      default:
+        return status;
+    }
+  }
+
+  List<Transaction> _filterTransactions(String status) {
+    if (status == 'all') return _transactions;
+
+    return _transactions
+        .where((transaction) => transaction.status == status)
+        .toList();
+  }
+
+  Widget _buildTransactionList(String status) {
+    final transactions = _filterTransactions(status);
+
+    if (transactions.isEmpty) {
+      return _emptyTransactions();
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => _loadTransactions(_loadedToken),
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: transactions.length,
+        itemBuilder: (context, index) {
+          final transaction = transactions[index];
+
+          return Card(
+            margin: const EdgeInsets.only(bottom: 14),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _emptyTransactions(),
-                  _emptyTransactions(),
-                  _emptyTransactions(),
-                  _emptyTransactions(),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.receipt_long_outlined,
+                        color: Colors.green,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          transaction.number,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _formatDate(transaction.date),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (transaction.image.isNotEmpty)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            transaction.image,
+                            width: 76,
+                            height: 76,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => _imagePlaceholder(),
+                          ),
+                        )
+                      else
+                        _imagePlaceholder(),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              transaction.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16,
+                              ),
+                            ),
+                            if (transaction.condition.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                transaction.condition,
+                                style: const TextStyle(
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Text(
+                              _statusLabel(transaction.status),
+                              style: const TextStyle(
+                                color: Colors.green,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  Text('Subtotal: ${_formatPrice(transaction.subtotal)}'),
+                  Text('Pengiriman: ${_formatPrice(transaction.shipping)}'),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Total',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        _formatPrice(transaction.total),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (transaction.paymentMethod.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Pembayaran: ${transaction.paymentMethod}',
+                      style: const TextStyle(color: Colors.grey),
+                    ),
+                  ],
                 ],
               ),
             ),
-          ],
-        ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _imagePlaceholder() {
+    return Container(
+      width: 76,
+      height: 76,
+      decoration: BoxDecoration(
+        color: Colors.grey.shade200,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: const Icon(
+        Icons.shopping_bag_outlined,
+        color: Colors.grey,
       ),
     );
   }
 
   Widget _emptyTransactions() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 72,
-            color: Colors.grey.shade400,
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Belum ada transaksi',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+    return ListView(
+      children: [
+        SizedBox(
+          height: 350,
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.receipt_long_outlined,
+                  size: 72,
+                  color: Colors.grey.shade400,
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Belum ada transaksi',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Transaksi kamu akan muncul di sini.',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Transaksi kamu akan muncul di sini.',
-            style: TextStyle(color: Colors.grey),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 4,
+      child: Column(
+        children: [
+          const TabBar(
+            isScrollable: true,
+            labelColor: Colors.green,
+            unselectedLabelColor: Colors.grey,
+            tabs: [
+              Tab(text: 'Semua'),
+              Tab(text: 'Menunggu'),
+              Tab(text: 'Dikirim'),
+              Tab(text: 'Selesai'),
+            ],
+          ),
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                size: 48,
+                                color: Colors.grey,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton(
+                                onPressed: () =>
+                                    _loadTransactions(_loadedToken),
+                                child: const Text('Coba lagi'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : TabBarView(
+                        children: [
+                          _buildTransactionList('all'),
+                          _buildTransactionList('awaiting_payment'),
+                          _buildTransactionList('in_transit'),
+                          _buildTransactionList('completed'),
+                        ],
+                      ),
           ),
         ],
       ),
