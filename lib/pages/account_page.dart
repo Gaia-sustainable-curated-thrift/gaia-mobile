@@ -14,10 +14,7 @@ class AccountPage extends StatelessWidget {
     final user = UserScope.of(context).user;
     return UserPage(
       children: [
-        const CircleAvatar(
-          radius: 36,
-          child: Icon(Icons.person_outline, size: 40),
-        ),
+        UserAvatar(url: user?.text('avatar_url') ?? ''),
         const SizedBox(height: 16),
         Text(
           user == null ? 'Ruang preloved kamu' : 'Halo, ${user.displayName}',
