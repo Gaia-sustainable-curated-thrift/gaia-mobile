@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../models/transaction.dart';
@@ -18,6 +19,7 @@ class _TransactionPageState extends State<TransactionPage> {
   bool _isLoading = true;
   String? _error;
   String? _loadedToken;
+  bool _hasCheckedToken = false;
 
   @override
   void didChangeDependencies() {
@@ -26,19 +28,33 @@ class _TransactionPageState extends State<TransactionPage> {
     final session = UserScope.of(context);
     final token = session.api.token;
 
-    if (token != _loadedToken) {
+    if (!_hasCheckedToken || token != _loadedToken) {
+      _hasCheckedToken = true;
       _loadedToken = token;
+
+      debugPrint('TransactionPage: token changed');
+      debugPrint(
+        'TransactionPage: token exists = ${token != null && token.isNotEmpty}',
+      );
+
       _loadTransactions(token);
     }
   }
 
   Future<void> _loadTransactions(String? token) async {
+    debugPrint('TransactionPage: load started');
+
     if (token == null || token.isEmpty) {
+      debugPrint('TransactionPage: user is not logged in');
+
+      if (!mounted) return;
+
       setState(() {
         _transactions = [];
         _isLoading = false;
         _error = 'Silakan login untuk melihat transaksi.';
       });
+
       return;
     }
 
@@ -48,7 +64,13 @@ class _TransactionPageState extends State<TransactionPage> {
     });
 
     try {
+      debugPrint('TransactionPage: calling transaction API');
+
       final transactions = await _api.fetchTransactions(token);
+
+      debugPrint(
+        'TransactionPage: API success, ${transactions.length} transactions',
+      );
 
       if (!mounted || token != _loadedToken) return;
 
@@ -57,6 +79,8 @@ class _TransactionPageState extends State<TransactionPage> {
         _isLoading = false;
       });
     } catch (e) {
+      debugPrint('TransactionPage: API error = $e');
+
       if (!mounted || token != _loadedToken) return;
 
       setState(() {
@@ -176,7 +200,8 @@ class _TransactionPageState extends State<TransactionPage> {
                             width: 76,
                             height: 76,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => _imagePlaceholder(),
+                            errorBuilder: (context, error, stackTrace) =>
+                                _imagePlaceholder(),
                           ),
                         )
                       else
@@ -320,7 +345,9 @@ class _TransactionPageState extends State<TransactionPage> {
           ),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(
+                    child: CircularProgressIndicator(),
+                  )
                 : _error != null
                     ? Center(
                         child: Padding(
