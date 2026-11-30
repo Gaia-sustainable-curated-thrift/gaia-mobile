@@ -388,6 +388,11 @@ class _AccountFormState extends State<_AccountForm> {
           ),
         ),
         if (widget.mode == _Mode.login) ...[
+          GaiaWebButton(
+            enabled: !_busy,
+            path: '/accounts/google/login/',
+            label: 'Masuk dengan Google di web',
+          ),
           TextButton(
             onPressed: _busy
                 ? null

@@ -40,13 +40,13 @@ Flutter memakai endpoint DRF `/api/accounts/` pada backend Django Gaia. Akun, pr
 Fitur terhubung:
 
 - Registrasi dan login menggunakan email atau username; validasi mengikuti form Django web.
-- Membaca/mengedit profil; email tetap read-only.
+- Melihat dan mengedit profil, termasuk foto dari galeri (JPG, PNG, atau WebP hingga 2 MB). Email tetap hanya bisa dibaca.
 - Menyimpan produk dari ikon hati di detail produk; melihat wishlist dengan pagination 12 item, menghapus, dan undo.
 - Mengirim ulang verifikasi email dan memperbarui status verifikasi.
 - Ganti password, meminta reset melalui email, logout dengan konfirmasi, serta hapus akun lokal dengan password, frasa `DELETE`, dan persetujuan. Backend menolak penghapusan saat ada pesanan aktif.
 - Error jaringan, validasi backend, loading, dan sesi dicabut ditampilkan pada UI. Halaman privat memerlukan login.
 
-Login Google dan penggantian foto masih melalui web. Penghapusan akun tanpa password lokal memakai alur konfirmasi email di web; aplikasi menonaktifkan penghapusan untuk akun tersebut.
+Tombol Google membuka login Gaia di browser. Sesi browser terpisah dari sesi Flutter karena API User belum punya pertukaran sesi Google. Akun tanpa password lokal memakai tautan penghapusan di web untuk konfirmasi lewat email.
 
 ### Kontrak API User
 
@@ -57,7 +57,7 @@ Semua respons berupa JSON; operasi 204 tidak mempunyai body. Endpoint privat mem
 | POST | `/api/accounts/register/` | `full_name`, `email`, `password1`, `password2` |
 | POST | `/api/accounts/login/` | `username` (email atau username), `password` |
 | POST | `/api/accounts/logout/` | Mencabut token; 204 |
-| GET, PATCH | `/api/accounts/me/` | Profil sendiri; PATCH nama, username, phone, city, country |
+| GET, PATCH | `/api/accounts/me/` | Profil sendiri. PATCH menerima nama, username, phone, city, country, dan foto opsional di field `avatar` melalui multipart. |
 | DELETE | `/api/accounts/me/` | `password`, `confirmation: DELETE`, `acknowledge: true`; 204 |
 | GET | `/api/accounts/wishlist/?page=1` | `{count, next, previous, results}`; 12 item per halaman |
 | POST | `/api/accounts/wishlist/products/<product_id>/` | Menyimpan produk tersedia milik pengguna lain |
@@ -95,7 +95,7 @@ flutter test --concurrency=1
 dart run tool/user_api_smoke.dart http://127.0.0.1:8897/api/accounts/
 ```
 
-Smoke test membuat akun sementara, menjalankan HTTP nyata dari Dart ke Django, memeriksa profil/wishlist serta pencabutan token setelah logout, lalu menghapus akun sementara. Hanya host localhost/127.0.0.1 diizinkan oleh script.
+Smoke test membuat akun sementara, menjalankan HTTP nyata dari Dart ke Django, memeriksa unggah foto, profil, wishlist, serta pencabutan token setelah logout, lalu menghapus akun sementara. Hanya host localhost/127.0.0.1 diizinkan oleh script.
 
 Halaman/navigasi dan API User sudah terhubung; backend produksi sudah dideploy. Verifikasi registrasi/login/profil dilakukan menggunakan HTTP nyata terhadap database lokal terisolasi; pemeriksaan produksi dilakukan secara read-only tanpa mengubah akun pengguna. Pengiriman email ke inbox produksi belum diuji dan bergantung pada konfigurasi SMTP. Poin Aturan Umum nomor 6 tetap perlu dicocokkan dengan dokumen tugas lengkap.
 

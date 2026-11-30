@@ -1,11 +1,47 @@
 import 'package:flutter/material.dart';
-
-import 'dart:typed_data';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/user_session.dart';
 
 void openUserPage(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+}
+
+class GaiaWebButton extends StatelessWidget {
+  const GaiaWebButton({
+    super.key,
+    required this.path,
+    required this.label,
+    this.enabled = true,
+  });
+
+  final String path;
+  final String label;
+  final bool enabled;
+
+  Future<void> _open(BuildContext context) async {
+    final url = Uri.https('danar-iqbal-gaia.pws.cs.ui.ac.id', path);
+    try {
+      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+    } on PlatformException {
+      // Show the same feedback if the platform cannot open a browser.
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Halaman Gaia tidak bisa dibuka. Coba lagi.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: enabled ? () => _open(context) : null,
+    icon: const Icon(Icons.open_in_new),
+    label: Text(label),
+  );
 }
 
 /// Shared scrollable layout for connected account screens.

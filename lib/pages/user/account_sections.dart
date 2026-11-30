@@ -353,10 +353,16 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                 ? null
                 : () => openUserPage(context, const ChangePasswordPage()),
           )
-        else
+        else ...[
           const Text(
-            'Akun ini menggunakan login eksternal. Kelola akses dan penghapusan akun melalui situs Gaia.',
+            'Akun dengan login eksternal perlu konfirmasi email untuk dihapus.',
           ),
+          GaiaWebButton(
+            enabled: !_busy,
+            path: '/accounts/delete/',
+            label: 'Kelola penghapusan akun di web',
+          ),
+        ],
         const Divider(height: 32),
         if (_message != null) Text(_message!),
         if (_busy) const Center(child: CircularProgressIndicator()),
@@ -365,12 +371,13 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
           child: const Text('Keluar'),
         ),
         const SizedBox(height: 16),
-        TextButton(
-          onPressed: _busy || user?.hasPassword != true
-              ? null
-              : () => openUserPage(context, const DeleteAccountPage()),
-          child: const Text('Hapus akun'),
-        ),
+        if (user?.hasPassword == true)
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () => openUserPage(context, const DeleteAccountPage()),
+            child: const Text('Hapus akun'),
+          ),
       ],
     );
   }
