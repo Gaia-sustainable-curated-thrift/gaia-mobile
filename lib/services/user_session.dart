@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../models/user_profile.dart';
 import 'user_api.dart';
@@ -33,9 +34,14 @@ class UserSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> saveProfile(Map<String, dynamic> fields) async {
+  Future<void> saveProfile(
+    Map<String, dynamic> fields, {
+    http.MultipartFile? avatar,
+  }) async {
     final generation = _generation;
-    final response = await api.request('PATCH', 'me/', fields);
+    final response = avatar == null
+        ? await api.request('PATCH', 'me/', fields)
+        : await api.uploadProfile(fields, avatar);
     if (generation != _generation) return;
     user = UserProfile(response);
     notifyListeners();

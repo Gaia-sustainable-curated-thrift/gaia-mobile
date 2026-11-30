@@ -49,21 +49,7 @@ class _ProfilePageState extends State<ProfilePage> {
             final avatar = user?.text('avatar_url') ?? '';
             return Column(
               children: [
-                CircleAvatar(
-                  radius: 36,
-                  child: avatar.isEmpty
-                      ? const Icon(Icons.person_outline, size: 40)
-                      : ClipOval(
-                          child: Image.network(
-                            avatar,
-                            width: 72,
-                            height: 72,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, error, stack) =>
-                                const Icon(Icons.person_outline, size: 40),
-                          ),
-                        ),
-                ),
+                UserAvatar(url: avatar),
                 const SizedBox(height: 16),
                 for (final entry in const {
                   'full_name': 'Nama lengkap',

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../../services/user_session.dart';
 import 'user_page.dart';
@@ -61,6 +64,48 @@ class _AccountFormState extends State<_AccountForm> {
   bool _acknowledge = false;
   String? _error;
   String? _message;
+  Uint8List? _avatarBytes;
+  String? _avatarName;
+  String? _photoError;
+  bool _picking = false;
+
+  Future<void> _pickAvatar() async {
+    setState(() {
+      _picking = true;
+      _photoError = null;
+    });
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        requestFullMetadata: false,
+      );
+      if (photo == null || !mounted) return;
+      if (!RegExp(
+            r'\.(jpe?g|png|webp)$',
+            caseSensitive: false,
+          ).hasMatch(photo.name) ||
+          await photo.length() > 2 * 1024 * 1024) {
+        if (mounted) {
+          setState(
+            () => _photoError = 'Pilih foto JPG, PNG, atau WebP maksimal 2 MB.',
+          );
+        }
+        return;
+      }
+      final bytes = await photo.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _avatarBytes = bytes;
+        _avatarName = photo.name;
+      });
+    } on PlatformException {
+      if (mounted) setState(() => _photoError = 'Galeri tidak bisa dibuka.');
+    } on Exception {
+      if (mounted) setState(() => _photoError = 'Foto tidak bisa dibaca.');
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
 
   String get _title => switch (widget.mode) {
     _Mode.login => 'Masuk',
@@ -192,7 +237,17 @@ class _AccountFormState extends State<_AccountForm> {
                 .showSnackBar(SnackBar(content: Text(warning)));
           }
         case _Mode.edit:
-          await session.saveProfile(values);
+          final bytes = _avatarBytes;
+          await session.saveProfile(
+            values,
+            avatar: bytes == null
+                ? null
+                : http.MultipartFile.fromBytes(
+                    'avatar',
+                    bytes,
+                    filename: _avatarName,
+                  ),
+          );
           if (!mounted) return;
           Navigator.of(context).pop();
         case _Mode.reset:
@@ -249,9 +304,27 @@ class _AccountFormState extends State<_AccountForm> {
           const SizedBox(height: 20),
         ],
         if (widget.mode == _Mode.edit) ...[
-          const Text(
-            'Informasi profil tersimpan pada akun Gaia yang sama dengan web. Penggantian foto tersedia melalui web.',
+          UserAvatar(
+            url: UserScope.of(context).user?.text('avatar_url') ?? '',
+            bytes: _avatarBytes,
           ),
+          TextButton.icon(
+            onPressed: _busy || _picking ? null : _pickAvatar,
+            icon: const Icon(Icons.photo_outlined),
+            label: const Text('Pilih foto profil'),
+          ),
+          if (_avatarBytes != null)
+            TextButton(
+              onPressed: _busy || _picking
+                  ? null
+                  : () => setState(() {
+                      _avatarBytes = null;
+                      _avatarName = null;
+                      _photoError = null;
+                    }),
+              child: const Text('Batalkan pilihan foto'),
+            ),
+          Text(_photoError ?? 'JPG, PNG, atau WebP hingga 2 MB.'),
           const SizedBox(height: 20),
         ],
         if (widget.mode == _Mode.delete) ...[
@@ -308,7 +381,7 @@ class _AccountFormState extends State<_AccountForm> {
                   child: Text(_message!),
                 ),
               FilledButton(
-                onPressed: _busy ? null : _submit,
+                onPressed: _busy || _picking ? null : _submit,
                 child: Text(_busy ? 'Memproses...' : _submitLabel),
               ),
             ],

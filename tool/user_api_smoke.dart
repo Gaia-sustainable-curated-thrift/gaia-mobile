@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:gaia_mobile/services/user_api.dart';
+import 'package:http/http.dart' as http;
 
 Future<void> main(List<String> args) async {
   final base = args.isEmpty
@@ -28,15 +29,25 @@ Future<void> main(List<String> args) async {
     });
     created = true;
     api.token = registration['token'] as String;
-    await api.request('PATCH', 'me/', {
-      'full_name': 'Mobile Smoke Updated',
-      'phone': '+628123456789',
-      'city': 'Depok',
-      'country': 'Indonesia',
-    });
+    await api.uploadProfile(
+      {
+        'full_name': 'Mobile Smoke Updated',
+        'phone': '+628123456789',
+        'city': 'Depok',
+        'country': 'Indonesia',
+      },
+      http.MultipartFile.fromBytes(
+        'avatar',
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAE0lEQVR4nGNkaGDACpiwCw9WCQBqCACQJ5at+QAAAABJRU5ErkJggg==',
+        ),
+        filename: 'avatar.png',
+      ),
+    );
     final profile = await api.request('GET', 'me/');
     if (profile['full_name'] != 'Mobile Smoke Updated' ||
-        profile['email'] != email) {
+        profile['email'] != email ||
+        profile['avatar_url'] == null) {
       throw StateError('Profile did not persist in Django.');
     }
     final wishlist = await api.request('GET', 'wishlist/');

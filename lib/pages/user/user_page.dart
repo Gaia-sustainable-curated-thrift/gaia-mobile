@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'dart:typed_data';
+
 import '../../services/user_session.dart';
 
 void openUserPage(BuildContext context, Widget page) {
@@ -89,4 +91,37 @@ class AccountField extends StatelessWidget {
       ),
     ),
   );
+}
+
+class UserAvatar extends StatelessWidget {
+  const UserAvatar({super.key, required this.url, this.bytes});
+
+  final String url;
+  final Uint8List? bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    const placeholder = Icon(Icons.person_outline, size: 40);
+    final image = bytes != null
+        ? Image.memory(
+            bytes!,
+            width: 72,
+            height: 72,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => placeholder,
+          )
+        : url.isEmpty
+        ? null
+        : Image.network(
+            url,
+            width: 72,
+            height: 72,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => placeholder,
+          );
+    return CircleAvatar(
+      radius: 36,
+      child: image == null ? placeholder : ClipOval(child: image),
+    );
+  }
 }
