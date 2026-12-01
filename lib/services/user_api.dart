@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/wishlist_item.dart';
+
 class UserApiException implements Exception {
   const UserApiException(this.message, [this.statusCode]);
   final String message;
@@ -26,19 +28,40 @@ class UserApi {
   String? token;
   void Function()? onUnauthorized;
 
+  Future<WishlistResult> fetchWishlist(int page) async =>
+      WishlistResult.fromJson(await request('GET', 'wishlist/?page=$page'));
+
   Future<Map<String, dynamic>> request(
     String method,
     String path, [
     Map<String, dynamic>? data,
   ]) async {
     final request = http.Request(method, _base.resolve(path));
-    final requestToken = token;
-    request.followRedirects = false;
-    request.headers['Accept'] = 'application/json';
-    if (token != null) request.headers['Authorization'] = 'Token $token';
     if (data != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(data);
+    }
+    return _send(request);
+  }
+
+  Future<Map<String, dynamic>> uploadProfile(
+    Map<String, dynamic> fields,
+    http.MultipartFile avatar,
+  ) {
+    final request = http.MultipartRequest('PATCH', _base.resolve('me/'))
+      ..fields.addAll(
+        fields.map((key, value) => MapEntry(key, value as String)),
+      )
+      ..files.add(avatar);
+    return _send(request);
+  }
+
+  Future<Map<String, dynamic>> _send(http.BaseRequest request) async {
+    final requestToken = token;
+    request.followRedirects = false;
+    request.headers['Accept'] = 'application/json';
+    if (requestToken != null) {
+      request.headers['Authorization'] = 'Token $requestToken';
     }
     try {
       final response = await (() async {
