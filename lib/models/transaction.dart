@@ -12,6 +12,7 @@ class Transaction {
     required this.shipping,
     required this.total,
     required this.paymentMethod,
+    this.expiresAt,
   });
 
   final int id;
@@ -25,6 +26,7 @@ class Transaction {
   final int shipping;
   final int total;
   final String paymentMethod;
+  final DateTime? expiresAt;
 
   factory Transaction.fromJson(Map<String, dynamic> json) {
     int toInt(dynamic value) {
@@ -44,6 +46,9 @@ class Transaction {
       shipping: toInt(json['shipping']),
       total: toInt(json['total']),
       paymentMethod: json['payment_method']?.toString() ?? '',
+      expiresAt: DateTime.tryParse(
+        json['expires_at']?.toString() ?? '',
+      ),
     );
   }
 }

@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/transaction.dart';
@@ -21,6 +23,40 @@ class _TransactionPageState extends State<TransactionPage> {
   String? _loadedToken;
   bool _hasCheckedToken = false;
 
+  Timer? _countdownTimer;
+  bool _refreshingExpired = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _countdownTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) {
+        if (!mounted) return;
+
+        setState(() {});
+
+        final now = DateTime.now();
+
+        final hasExpiredPayment = _transactions.any(
+          (transaction) =>
+              transaction.status == 'awaiting_payment' &&
+              transaction.expiresAt != null &&
+              !transaction.expiresAt!.isAfter(now),
+        );
+
+        if (hasExpiredPayment && !_refreshingExpired) {
+          _refreshingExpired = true;
+
+          _loadTransactions(_loadedToken).whenComplete(() {
+            _refreshingExpired = false;
+          });
+        }
+      },
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -34,7 +70,8 @@ class _TransactionPageState extends State<TransactionPage> {
 
       debugPrint('TransactionPage: token changed');
       debugPrint(
-        'TransactionPage: token exists = ${token != null && token.isNotEmpty}',
+        'TransactionPage: token exists = '
+        '${token != null && token.isNotEmpty}',
       );
 
       _loadTransactions(token);
@@ -69,7 +106,8 @@ class _TransactionPageState extends State<TransactionPage> {
       final transactions = await _api.fetchTransactions(token);
 
       debugPrint(
-        'TransactionPage: API success, ${transactions.length} transactions',
+        'TransactionPage: API success, '
+        '${transactions.length} transactions',
       );
 
       if (!mounted || token != _loadedToken) return;
@@ -92,6 +130,7 @@ class _TransactionPageState extends State<TransactionPage> {
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     _api.close();
     super.dispose();
   }
@@ -104,6 +143,7 @@ class _TransactionPageState extends State<TransactionPage> {
       buffer.write(digits[i]);
 
       final remaining = digits.length - i - 1;
+
       if (remaining > 0 && remaining % 3 == 0) {
         buffer.write('.');
       }
@@ -121,6 +161,67 @@ class _TransactionPageState extends State<TransactionPage> {
     return '$day/$month/${date.year}';
   }
 
+  Widget _buildCountdown(Transaction transaction) {
+    if (transaction.status != 'awaiting_payment' ||
+        transaction.expiresAt == null) {
+      return const SizedBox.shrink();
+    }
+
+    final remaining =
+        transaction.expiresAt!.difference(DateTime.now());
+
+    if (remaining <= Duration.zero) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text(
+          'Waktu pembayaran habis. Memperbarui status...',
+          style: TextStyle(
+            color: Colors.red,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
+
+    final hours = remaining.inHours.toString().padLeft(2, '0');
+    final minutes =
+        (remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds =
+        (remaining.inSeconds % 60).toString().padLeft(2, '0');
+
+    final countdown = remaining.inHours > 0
+        ? '$hours:$minutes:$seconds'
+        : '$minutes:$seconds';
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color.fromRGBO(255, 152, 0, 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.timer_outlined,
+            color: Colors.deepOrange,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Selesaikan pembayaran dalam $countdown',
+              style: const TextStyle(
+                color: Colors.deepOrange,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _statusLabel(String status) {
     switch (status) {
       case 'awaiting_payment':
@@ -129,6 +230,11 @@ class _TransactionPageState extends State<TransactionPage> {
         return 'Dikirim';
       case 'completed':
         return 'Selesai';
+      case 'cancelled':
+      case 'expired':
+        return 'Dibatalkan';
+      case 'paid':
+        return 'Pembayaran dikonfirmasi';
       default:
         return status;
     }
@@ -136,6 +242,16 @@ class _TransactionPageState extends State<TransactionPage> {
 
   List<Transaction> _filterTransactions(String status) {
     if (status == 'all') return _transactions;
+
+    if (status == 'cancelled') {
+      return _transactions
+          .where(
+            (transaction) =>
+                transaction.status == 'cancelled' ||
+                transaction.status == 'expired',
+          )
+          .toList();
+    }
 
     return _transactions
         .where((transaction) => transaction.status == status)
@@ -235,21 +351,28 @@ class _TransactionPageState extends State<TransactionPage> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                            _buildCountdown(transaction),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const Divider(height: 24),
-                  Text('Subtotal: ${_formatPrice(transaction.subtotal)}'),
-                  Text('Pengiriman: ${_formatPrice(transaction.shipping)}'),
+                  Text(
+                    'Subtotal: ${_formatPrice(transaction.subtotal)}',
+                  ),
+                  Text(
+                    'Pengiriman: ${_formatPrice(transaction.shipping)}',
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
                         'Total',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       Text(
                         _formatPrice(transaction.total),
@@ -329,7 +452,7 @@ class _TransactionPageState extends State<TransactionPage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Column(
         children: [
           const TabBar(
@@ -341,6 +464,7 @@ class _TransactionPageState extends State<TransactionPage> {
               Tab(text: 'Menunggu'),
               Tab(text: 'Dikirim'),
               Tab(text: 'Selesai'),
+              Tab(text: 'Dibatalkan'),
             ],
           ),
           Expanded(
@@ -381,6 +505,7 @@ class _TransactionPageState extends State<TransactionPage> {
                           _buildTransactionList('awaiting_payment'),
                           _buildTransactionList('in_transit'),
                           _buildTransactionList('completed'),
+                          _buildTransactionList('cancelled'),
                         ],
                       ),
           ),
