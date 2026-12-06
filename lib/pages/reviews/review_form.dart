@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/review.dart';
 import '../../services/review_api.dart';
 import '../../services/user_session.dart';
+import '../../theme/gaia_theme.dart';
 
 /// Satu form untuk tambah dan edit. Saat edit, pesanan tidak dapat diganti.
 class ReviewFormPage extends StatefulWidget {
@@ -116,7 +117,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
           constraints: const BoxConstraints(maxWidth: 680),
           // ListView dapat digulir saat keyboard terbuka di layar kecil.
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
             children: [
               if (!_sameSession) ...[
                 const Text(
@@ -127,10 +128,18 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                   child: const Text('Kembali'),
                 ),
               ] else ...[
+                Text(
+                  widget.review == null
+                      ? 'Ceritakan pengalamanmu'
+                      : 'Perbarui reviewmu',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 10),
                 const Text(
                   'Nilai pelayanan seller. Satu pesanan selesai dapat diberi satu review.',
+                  style: TextStyle(color: GaiaTheme.muted, height: 1.6),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 if (_loading) const LinearProgressIndicator(),
                 if (_error != null)
                   Padding(
@@ -152,107 +161,146 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                     child: const Text('Coba lagi'),
                   ),
                 ] else
-                  Form(
-                    key: _form,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (widget.review == null) ...[
-                          DropdownButtonFormField<int>(
-                            key: ValueKey(_orders.length),
-                            initialValue: _orderId,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Pesanan selesai',
-                              border: OutlineInputBorder(),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Form(
+                        key: _form,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Detail review',
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
-                            items: [
-                              for (final order in _orders)
-                                DropdownMenuItem(
-                                  value: order.id,
-                                  child: Text(
-                                    order.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                            const SizedBox(height: 20),
+                            if (widget.review == null) ...[
+                              DropdownButtonFormField<int>(
+                                key: ValueKey(_orders.length),
+                                initialValue: _orderId,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Pesanan selesai',
+                                  border: OutlineInputBorder(),
                                 ),
-                            ],
-                            onChanged: _saving
-                                ? null
-                                : (value) => setState(() => _orderId = value),
-                            validator: (value) => value == null
-                                ? 'Pilih pesanan terlebih dahulu.'
-                                : null,
-                          ),
-                          if (_hasNext)
-                            TextButton(
-                              onPressed: _loading || _saving
-                                  ? null
-                                  : _loadOrders,
-                              child: const Text('Muat pesanan lainnya'),
-                            ),
-                          const SizedBox(height: 16),
-                        ],
-                        DropdownButtonFormField<int>(
-                          initialValue: _rating,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Rating',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: [
-                            for (var i = 1; i <= 5; i++)
-                              DropdownMenuItem(
-                                value: i,
-                                child: Text('$i bintang'),
+                                items: [
+                                  for (final order in _orders)
+                                    DropdownMenuItem(
+                                      value: order.id,
+                                      child: Text(
+                                        order.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                                onChanged: _saving
+                                    ? null
+                                    : (value) =>
+                                          setState(() => _orderId = value),
+                                validator: (value) => value == null
+                                    ? 'Pilih pesanan terlebih dahulu.'
+                                    : null,
                               ),
+                              if (_hasNext)
+                                TextButton(
+                                  onPressed: _loading || _saving
+                                      ? null
+                                      : _loadOrders,
+                                  child: const Text('Muat pesanan lainnya'),
+                                ),
+                              const SizedBox(height: 16),
+                            ],
+                            DropdownButtonFormField<int>(
+                              initialValue: _rating,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Rating',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: [
+                                for (var i = 1; i <= 5; i++)
+                                  DropdownMenuItem(
+                                    value: i,
+                                    child: Text('$i bintang'),
+                                  ),
+                              ],
+                              onChanged: _saving
+                                  ? null
+                                  : (value) => _rating = value,
+                              validator: (value) => value == null
+                                  ? 'Pilih rating 1 sampai 5.'
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _title,
+                              enabled: !_saving,
+                              maxLength: 100,
+                              decoration: const InputDecoration(
+                                labelText: 'Judul review',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: (value) =>
+                                  value == null || value.trim().isEmpty
+                                  ? 'Judul wajib diisi.'
+                                  : null,
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _comment,
+                              enabled: !_saving,
+                              maxLength: 2000,
+                              minLines: 3,
+                              maxLines: 6,
+                              decoration: const InputDecoration(
+                                labelText: 'Komentar',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: (value) =>
+                                  value == null || value.trim().isEmpty
+                                  ? 'Komentar wajib diisi.'
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: GaiaTheme.wine,
+                              ),
+                              onPressed: _saving || _loading ? null : _save,
+                              child: Text(
+                                _saving ? 'Menyimpan...' : 'Simpan review',
+                              ),
+                            ),
                           ],
-                          onChanged: _saving
-                              ? null
-                              : (value) => _rating = value,
-                          validator: (value) =>
-                              value == null ? 'Pilih rating 1 sampai 5.' : null,
                         ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _title,
-                          enabled: !_saving,
-                          maxLength: 100,
-                          decoration: const InputDecoration(
-                            labelText: 'Judul review',
-                            border: OutlineInputBorder(),
-                          ),
-                          validator: (value) =>
-                              value == null || value.trim().isEmpty
-                              ? 'Judul wajib diisi.'
-                              : null,
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _comment,
-                          enabled: !_saving,
-                          maxLength: 2000,
-                          minLines: 3,
-                          maxLines: 6,
-                          decoration: const InputDecoration(
-                            labelText: 'Komentar',
-                            border: OutlineInputBorder(),
-                          ),
-                          validator: (value) =>
-                              value == null || value.trim().isEmpty
-                              ? 'Komentar wajib diisi.'
-                              : null,
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: _saving || _loading ? null : _save,
-                          child: Text(
-                            _saving ? 'Menyimpan...' : 'Simpan review',
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
+                if (widget.review != null || _orders.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: GaiaTheme.olive,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Tulis ulasan yang jujur dan sopan. Kamu bisa mengeditnya kembali.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: GaiaTheme.muted,
+                            height: 1.6,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ],
           ),

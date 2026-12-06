@@ -9,9 +9,28 @@ review/rating, menambah review dari pesanan selesai, mengedit review sendiri,
 dan menghapus dengan konfirmasi. Semua data berasal dari API Django.
 Backend website tetap memiliki fitur lamanya; Flutter berfokus pada CRUD inti.
 
-Rancangan dua layar ada di [wireframe](review-wireframe.svg). Tema Material 3
-dan warna mengikuti aplikasi kelompok. Detail visual tetap perlu ditinjau
-bersama desain Figma tim sebelum rilis.
+Rancangan dua layar ada di [wireframe](review-wireframe.svg). Tampilan mobile
+memakai warna, font, dan logo dari website GAIA.
+
+## Tampilan GAIA
+
+Tema bersama ada di `lib/theme/gaia_theme.dart`. Halaman Review memakai latar
+krem, kartu putih, filter hijau zaitun, dan tombol tulis/simpan burgundy.
+Form tetap bisa digulir ketika keyboard muncul.
+
+| Bagian | Pilihan |
+| --- | --- |
+| Latar | Krem `#FBF9F2` |
+| Warna utama | Hijau zaitun `#6B6F2D` |
+| Aksen | Burgundy `#740F35` |
+| Teks | `#252710`, teks pendamping `#70706E` |
+| Font | Plus Jakarta Sans untuk isi, Cormorant Garamond untuk judul |
+| Bentuk | Sudut kartu 16 px, tombol 12 px, input 8 px |
+
+Logo dan font diambil dari aset website. Font disimpan di `assets/fonts`
+beserta lisensinya, sehingga tidak perlu diunduh saat aplikasi dibuka.
+Ikon Android memakai logo GAIA untuk versi lama maupun adaptive icon.
+Perubahan mencakup tema, header/navigasi bersama, dan dua halaman Review.
 
 ## Hubungan empat file inti
 

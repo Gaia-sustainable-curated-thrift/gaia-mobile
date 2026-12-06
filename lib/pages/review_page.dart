@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/review.dart';
 import '../services/review_api.dart';
 import '../services/user_session.dart';
+import '../theme/gaia_theme.dart';
 import 'reviews/review_form.dart';
 
 class ReviewPage extends StatefulWidget {
@@ -131,15 +132,28 @@ class _ReviewPageState extends State<ReviewPage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
           children: [
+            const Text(
+              'PENGALAMAN BELANJA',
+              style: TextStyle(
+                color: GaiaTheme.wine,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1.6,
+              ),
+            ),
+            const SizedBox(height: 10),
             Text(
               'Review & Rating',
-              style: Theme.of(context).textTheme.headlineSmall,
+              style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 8),
-            const Text('Bagikan pengalaman belanja setelah pesanan selesai.'),
-            const SizedBox(height: 16),
+            const Text(
+              'Bagikan pengalaman belanja setelah pesanan selesai.',
+              style: TextStyle(color: GaiaTheme.muted, height: 1.6),
+            ),
+            const SizedBox(height: 24),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -147,6 +161,9 @@ class _ReviewPageState extends State<ReviewPage> {
                 ChoiceChip(
                   label: const Text('Semua review'),
                   selected: !_mine,
+                  labelStyle: TextStyle(
+                    color: !_mine ? Colors.white : GaiaTheme.ink,
+                  ),
                   onSelected: (_) {
                     _mine = false;
                     _page = 1;
@@ -156,45 +173,95 @@ class _ReviewPageState extends State<ReviewPage> {
                 ChoiceChip(
                   label: const Text('Review saya'),
                   selected: _mine,
+                  labelStyle: TextStyle(
+                    color: _mine ? Colors.white : GaiaTheme.ink,
+                  ),
                   onSelected: (_) {
                     _mine = true;
                     _page = 1;
                     _reload();
                   },
                 ),
-                if (_token != null)
-                  FilledButton.icon(
-                    onPressed: _deleting ? null : () => _openForm(),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Tulis review'),
-                  ),
               ],
             ),
+            if (_token != null) ...[
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: GaiaTheme.wine),
+                onPressed: _deleting ? null : () => _openForm(),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Tulis review'),
+              ),
+            ],
             if (_token == null)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'Masuk melalui tab Akun untuk menulis atau mengelola review.',
+                padding: EdgeInsets.only(top: 20),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: GaiaTheme.soft,
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.person_outline,
+                          color: GaiaTheme.olive,
+                          size: 22,
+                        ),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Masuk melalui tab Akun untuk menulis atau mengelola review.',
+                            style: TextStyle(
+                              color: GaiaTheme.oliveDark,
+                              fontSize: 12,
+                              height: 1.6,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
             // FutureBuilder menampilkan loading, error, atau data dari request terbaru.
             FutureBuilder<ReviewList>(
               future: _future,
               builder: (context, snapshot) {
                 if (_mine && _token == null) return const SizedBox.shrink();
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Padding(
+                    padding: EdgeInsets.all(40),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
                 }
                 if (snapshot.hasError) {
-                  return Column(
-                    children: [
-                      Text('${snapshot.error}'),
-                      TextButton(
-                        onPressed: _reload,
-                        child: const Text('Coba lagi'),
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.wifi_off_outlined,
+                            color: GaiaTheme.olive,
+                            size: 32,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            '${snapshot.error}',
+                            textAlign: TextAlign.center,
+                          ),
+                          TextButton(
+                            onPressed: _reload,
+                            child: const Text('Coba lagi'),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   );
                 }
                 final result = snapshot.data!;
@@ -202,11 +269,32 @@ class _ReviewPageState extends State<ReviewPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (result.items.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text(
-                          'Belum ada review.',
-                          textAlign: TextAlign.center,
+                      const Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.rate_review_outlined,
+                                color: GaiaTheme.olive,
+                                size: 36,
+                              ),
+                              SizedBox(height: 16),
+                              Text(
+                                'Belum ada review.',
+                                textAlign: TextAlign.center,
+                              ),
+                              SizedBox(height: 6),
+                              Text(
+                                'Pengalaman belanjamu bisa membantu pembeli lain.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: GaiaTheme.muted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     for (final review in result.items) _reviewCard(review),
@@ -253,34 +341,87 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Widget _reviewCard(Review review) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            review.sellerName,
-            style: Theme.of(context).textTheme.titleMedium,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: GaiaTheme.soft,
+                child: Text(
+                  review.sellerName.isEmpty
+                      ? 'G'
+                      : review.sellerName.characters.first.toUpperCase(),
+                  style: const TextStyle(
+                    fontFamily: 'CormorantGaramond',
+                    fontSize: 24,
+                    color: GaiaTheme.oliveDark,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      review.sellerName,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Oleh ${review.reviewerName}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          Text('Oleh ${review.reviewerName}'),
-          const SizedBox(height: 8),
-          Text(
-            '★ ${review.rating}/5',
-            style: TextStyle(color: Colors.amber.shade900),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: GaiaTheme.soft,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '★ ${review.rating}/5',
+              style: const TextStyle(
+                color: GaiaTheme.oliveDark,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
-          Text(review.title, style: Theme.of(context).textTheme.titleSmall),
-          Text(review.comment),
+          const SizedBox(height: 12),
+          Text(review.title, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            review.comment,
+            style: const TextStyle(color: GaiaTheme.muted, height: 1.7),
+          ),
           if (_token != null && review.isOwner)
-            Wrap(
-              children: [
-                TextButton(
-                  onPressed: _deleting ? null : () => _openForm(review),
-                  child: const Text('Edit'),
-                ),
-                TextButton(
-                  onPressed: _deleting ? null : () => _delete(review),
-                  child: const Text('Hapus'),
-                ),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: _deleting ? null : () => _openForm(review),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Edit'),
+                  ),
+                  TextButton.icon(
+                    onPressed: _deleting ? null : () => _delete(review),
+                    icon: const Icon(Icons.delete_outline, size: 16),
+                    label: const Text('Hapus'),
+                  ),
+                ],
+              ),
             ),
         ],
       ),

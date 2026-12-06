@@ -151,9 +151,12 @@ error API, tombol edit/hapus sesuai akun, logout saat request berjalan, dan
 tampilan form pada lebar 320 px saat keyboard muncul. Saya juga mencoba
 menyimpan form kosong untuk memastikan pesan validasinya muncul.
 
-Pengujian manual saat ini dilakukan lewat Flutter Web. Build APK, pengujian
-Android, dan upload ke GitHub Releases serta Bitrise masih perlu diselesaikan
-bersama tim.
+Pengujian manual dilakukan lewat Flutter Web. APK release juga sudah berhasil
+dibangun dan dijalankan di emulator Android. 
+
+Tema aplikasi dan halaman Review memakai warna, font, dan logo dari website
+GAIA. Pengaturannya ada di
+`lib/theme/gaia_theme.dart`.
 
 Penjelasan alur kode dan langkah demo ada di
 [panduan modul Review](docs/review-rating.md).

@@ -6,6 +6,7 @@ import 'pages/chat_page.dart';
 import 'pages/account_page.dart';
 import 'pages/review_page.dart';
 import 'services/user_session.dart';
+import 'theme/gaia_theme.dart';
 
 void main() {
   runApp(const MyApp());
@@ -34,10 +35,7 @@ class _MyAppState extends State<MyApp> {
       child: MaterialApp(
         title: 'GAIA Mobile',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
-          useMaterial3: true,
-        ),
+        theme: GaiaTheme.light,
         home: const MainPage(),
       ),
     );
@@ -80,17 +78,39 @@ class _MainPageState extends State<MainPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_selectedIndex]),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
+        title: Row(
+          children: [
+            Image.asset(
+              'assets/branding/gaia-emblem.png',
+              width: 36,
+              height: 36,
+            ),
+            const SizedBox(width: 12),
+            const Text(
+              'GAIA',
+              style: TextStyle(
+                fontFamily: 'CormorantGaramond',
+                fontSize: 30,
+                color: GaiaTheme.oliveDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                _titles[_selectedIndex].replaceAll(' GAIA', ''),
+                textAlign: TextAlign.end,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
       ),
       body: _pages[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: Colors.green,
-        unselectedItemColor: Colors.grey,
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.shopping_bag_outlined),
