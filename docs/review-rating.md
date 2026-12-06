@@ -158,12 +158,16 @@ Jawaban Q&A yang perlu dipahami:
 
 ```bash
 flutter analyze --no-pub
-flutter test --no-pub
+flutter test --no-pub --concurrency=1
 ```
 
 Tes Flutter menggunakan respons API uji. Backend memakai database pengujian
-terpisah. Sebanyak 108 tes modul reviews backend dan 27 tes Flutter lulus pada
+terpisah. Sebanyak 108 tes modul reviews backend dan 30 tes Flutter lulus pada
 pemeriksaan lokal, serta analyzer Flutter tidak menemukan masalah.
+
+Tes pemulihan data mencakup Coba lagi setelah daftar pesanan kosong, retry
+halaman pesanan berikutnya tanpa menghapus pilihan, serta kembali ke halaman
+pertama jika halaman review sudah tidak tersedia.
 
 ## Hasil pengujian integrasi
 
@@ -183,8 +187,9 @@ Pada 6 Desember 2026:
   mencakup form pada 320 px dengan keyboard, error server, dan pergantian sesi.
 
 Status `completed` pada pesanan uji disiapkan melalui admin sebagai simulasi;
-ini tidak membuktikan proses pembayaran eksternal. Pengujian Flutter Web belum
-menggantikan pengujian build APK dan perangkat Android.
+ini tidak membuktikan proses pembayaran eksternal. Pada 7 Desember 2026, APK
+release juga berhasil dibangun dan dijalankan di emulator Android dengan logo
+dan tema GAIA. APK akhir kelompok tetap perlu diuji setelah semua modul terintegrasi.
 
 ## Langkah yang masih perlu diselesaikan
 
@@ -192,8 +197,8 @@ menggantikan pengujian build APK dan perangkat Android.
 - Untuk sesi demo berikutnya, siapkan buyer/seller/pesanan `completed` khusus uji
   dari alur transaksi tim atau admin. Jangan memaksakan status pesanan nyata.
 - Uji CRUD aplikasi Android dan kesamaan data website pada emulator/perangkat.
-- Tinjau desain bersama tim dan buat APK dengan logo kelompok; unggah ke GitHub
-  Releases dan Bitrise, lalu isi tautan APK di README sesuai PDF.
+- Setelah semua modul terintegrasi, uji aplikasi bersama tim, buat APK akhir,
+  unggah ke GitHub Releases dan Bitrise, lalu isi tautan APK di README sesuai PDF.
 - Pelajari alur kode dan coba latihan perubahan kecil sebelum demo.
 
 ChatGPT digunakan untuk membantu penulisan dan penyederhanaan kode, tes otomatis,

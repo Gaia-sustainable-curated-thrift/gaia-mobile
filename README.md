@@ -144,12 +144,14 @@ memerlukan header `Authorization: Token <token>` dari modul User.
 
 ### Pengujian dan cara menjalankan
 
-Hasil pengujian: 108 tes modul `reviews` di backend dan 27 tes Flutter lulus.
+Hasil pengujian: 108 tes modul `reviews` di backend dan 30 tes Flutter lulus.
 `flutter analyze --no-pub` tidak menemukan masalah. Tes backend dan browser di
 GitHub Actions pada PR #40 juga berhasil. Tes Flutter mencakup validasi form,
 error API, tombol edit/hapus sesuai akun, logout saat request berjalan, dan
 tampilan form pada lebar 320 px saat keyboard muncul. Saya juga mencoba
-menyimpan form kosong untuk memastikan pesan validasinya muncul.
+menyimpan form kosong untuk memastikan pesan validasinya muncul. Tes tambahan
+mencakup pesanan yang baru selesai setelah hasil kosong, retry pemuatan pesanan
+berikutnya, dan kembali ke halaman pertama ketika halaman review tidak tersedia.
 
 Pengujian manual dilakukan lewat Flutter Web. APK release juga sudah berhasil
 dibangun dan dijalankan di emulator Android. 
