@@ -28,7 +28,7 @@ GAIA Mobile membantu pengguna menemukan pakaian preloved dan menggunakan marketp
 | Product / Listing | Katalog dan detail produk | `GET /api/products/`, `GET /api/products/<id>/`; operasi tulis memerlukan autentikasi |
 | Chat / Messaging | Inbox dan percakapan | Dalam pengembangan |
 | Transaksi | Keranjang dan pesanan | Dalam pengembangan |
-| Review & Rating | Review seller, rating, dan interaksi buyer/seller | `/api/reviews/`; lihat [modul Review](#modul-review--rating) |
+| Review & Rating | Daftar, tambah, edit, dan hapus review seller dengan rating 1-5 | `/api/reviews/`; lihat [modul Review](#modul-review--rating) |
 
 Data Product berasal dari endpoint Django REST Framework, bukan katalog statis dalam aplikasi.
 
@@ -102,31 +102,80 @@ Halaman/navigasi dan API User sudah terhubung; backend produksi sudah dideploy. 
 ## Modul Review & Rating
 
 Penanggung jawab: **Keisha Janice Maulina Napitupulu (2506551232)**.
-Tab Review menampilkan review dan rating seller dari API Django, dengan pilihan
-Semua review dan Review saya serta tombol perpindahan halaman. Buyer yang login
-dapat memilih pesanan selesai untuk membuat review, lalu mengedit atau menghapus
-review sendiri. Form berisi rating 1-5, judul, dan komentar.
+Modul ini digunakan untuk melihat dan memberikan review kepada seller.
+Ada dua pilihan tampilan, yaitu Semua review dan Review saya. Setelah login,
+buyer bisa memilih pesanan selesai untuk menulis review, lalu mengedit atau
+menghapus review sendiri. Formnya berisi rating 1-5, judul, dan komentar.
 
 Flutter menggunakan token dari `UserSession` yang sama dengan modul akun.
-`ReviewApi` mengirim HTTP asinkron dan mem-parsing JSON menjadi model `Review`
-dan `ReviewOrder`. `FutureBuilder` menampilkan loading, error, dan data;
-`setState` memperbarui pilihan halaman dan memuat ulang data setelah CRUD.
-Reviewer berasal dari login dan seller ditentukan backend dari pesanan;
-Flutter tidak mengirim identitas reviewer/seller saat membuat review.
-Data disimpan pada tabel Django yang sama dengan website.
+`ReviewApi` mengirim request secara asinkron. Respons JSON diubah menjadi model
+`Review` dan `ReviewOrder`, lalu ditampilkan oleh widget. `FutureBuilder`
+menangani loading, error, dan data, sedangkan `setState` memperbarui tampilan
+setelah tambah, edit, atau hapus review. Backend menentukan reviewer dari akun
+yang login dan seller dari pesanan. Data review di Flutter dan website
+tersimpan di database Django yang sama.
 
-Backend pendamping ada di branch `feat/review-mobile-api` pada repository Gaia.
-Branch tersebut perlu digabung dan di-deploy ke PWS agar endpoint pilihan
-pesanan dan autentikasi token Review tersedia pada server produksi.
-Pengujian otomatis tidak berarti deployment produksi sudah selesai.
+### Integrasi dengan PWS
 
-Panduan endpoint, pengecekan ketentuan tugas, dan skenario demo tersedia di
+Backend sudah di-merge lewat [Gaia PR #40](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/40)
+dan berhasil di-deploy ke PWS. Endpointnya bisa dibuka di
+[API Review PWS](https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/reviews/).
+Kode Flutter juga sudah di-merge lewat [GAIA Mobile PR #10](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile/pull/10).
+
+Pada 6 Desember 2026, saya mencoba tambah, lihat, edit, dan hapus review lewat
+Flutter Web, baik dengan backend lokal maupun PWS. Review yang ditambah dan
+diedit di Flutter muncul di website setelah halaman dimuat ulang. Saat review
+dihapus dari Flutter, review tersebut juga hilang dari website. Pilihan pesanan
+selesai berhasil dimuat setelah login. Untuk pengujian ini, status pesanan uji
+diubah menjadi Completed melalui admin.
+
+### Endpoint utama Review
+
+Seluruh path menggunakan awalan `/api/reviews/`. Operasi tulis dan data pribadi
+memerlukan header `Authorization: Token <token>` dari modul User.
+
+| Metode | Path | Fungsi |
+| --- | --- | --- |
+| GET | `/api/reviews/?page=1` | Membaca review dan rating publik dengan pagination. |
+| GET | `/api/reviews/mine/?page=1` | Membaca review yang ditulis akun login. |
+| GET | `/api/reviews/eligible-orders/?page=1` | Memilih pesanan selesai milik buyer yang belum direview. |
+| POST | `/api/reviews/` | Menambah review dengan `order`, `rating`, `title`, dan `comment`. |
+| PATCH, DELETE | `/api/reviews/<id>/` | Mengedit atau menghapus review sendiri. |
+
+### Pengujian dan cara menjalankan
+
+Hasil pengujian: 108 tes modul `reviews` di backend dan 27 tes Flutter lulus.
+`flutter analyze --no-pub` tidak menemukan masalah. Tes backend dan browser di
+GitHub Actions pada PR #40 juga berhasil. Tes Flutter mencakup validasi form,
+error API, tombol edit/hapus sesuai akun, logout saat request berjalan, dan
+tampilan form pada lebar 320 px saat keyboard muncul. Saya juga mencoba
+menyimpan form kosong untuk memastikan pesan validasinya muncul.
+
+Pengujian manual saat ini dilakukan lewat Flutter Web. Build APK, pengujian
+Android, dan upload ke GitHub Releases serta Bitrise masih perlu diselesaikan
+bersama tim.
+
+Penjelasan alur kode dan langkah demo ada di
 [panduan modul Review](docs/review-rating.md).
 
 ```bash
-flutter test test/review_api_test.dart test/review_navigation_test.dart
-flutter run --dart-define=GAIA_REVIEW_API_BASE_URL=http://10.0.2.2:8000/api/reviews/ --dart-define=GAIA_USER_API_BASE_URL=http://10.0.2.2:8000/api/accounts/
+flutter test --no-pub --concurrency=1
+flutter analyze --no-pub
+
+# Preview Flutter Web memakai API PWS bawaan, dari folder gaia-mobile.
+flutter run -d web-server --no-pub --web-hostname=127.0.0.1 --web-port=5173
 ```
+
+Untuk menguji backend lokal pada port 8001 melalui browser, gunakan base URL
+Review `http://127.0.0.1:8001/api/reviews/` dan User
+`http://127.0.0.1:8001/api/accounts/` melalui `--dart-define` masing-masing
+`GAIA_REVIEW_API_BASE_URL` dan `GAIA_USER_API_BASE_URL`. Pada emulator Android,
+alamat komputer host menggunakan `10.0.2.2` dengan port backend yang sama.
+Akun dan pesanan database lokal terpisah dari PWS.
+
+**Penggunaan AI pada modul Review:** ChatGPT digunakan untuk membantu penulisan
+dan penyederhanaan kode, tes otomatis, serta dokumentasi. Saya menguji alur review
+secara manual di lingkungan lokal dan PWS.
 
 ## Alur integrasi data
 
