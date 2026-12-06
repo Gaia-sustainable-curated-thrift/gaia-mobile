@@ -168,6 +168,76 @@ void main() {
     expect(find.text('Simpan review'), findsNothing);
   });
 
+  testWidgets('retry finds an order completed after an empty result', (
+    tester,
+  ) async {
+    var completed = false;
+    final requested = <String?>[];
+    await openReviews(
+      tester,
+      signedIn: true,
+      handler: (request) async {
+        if (!request.url.path.endsWith('/eligible-orders/')) {
+          return defaults(request);
+        }
+        requested.add(request.url.queryParameters['page']);
+        if (request.url.queryParameters['page'] != '1') {
+          return json({'detail': 'Invalid page.'}, 404);
+        }
+        return json(page(completed ? [order] : []));
+      },
+    );
+    await tap(tester, find.text('Tulis review'));
+    expect(
+      find.textContaining('Belum ada pesanan yang bisa direview.'),
+      findsOneWidget,
+    );
+    completed = true;
+    await tap(tester, find.text('Coba lagi'));
+    expect(requested, ['1', '1']);
+    await choose(tester, 'Pesanan selesai', 'GAIA-8 · Kemeja · @toko');
+    expect(find.text('Simpan review'), findsOneWidget);
+  });
+
+  testWidgets(
+    'loading more orders retries the failed page and preserves selection',
+    (tester) async {
+      final requested = <String?>[];
+      var failed = false;
+      await openReviews(
+        tester,
+        signedIn: true,
+        handler: (request) async {
+          if (!request.url.path.endsWith('/eligible-orders/')) {
+            return defaults(request);
+          }
+          final number = request.url.queryParameters['page'];
+          requested.add(number);
+          if (number == '1') return json(page([order], next: true));
+          if (!failed) {
+            failed = true;
+            throw http.ClientException('offline');
+          }
+          return json(
+            page([
+              {...order, 'id': 9, 'number': 'GAIA-9'},
+            ]),
+          );
+        },
+      );
+      await tap(tester, find.text('Tulis review'));
+      await choose(tester, 'Pesanan selesai', 'GAIA-8 · Kemeja · @toko');
+      await tap(tester, find.text('Muat pesanan lainnya'));
+      expect(find.textContaining('Tidak dapat terhubung.'), findsOneWidget);
+      await tap(tester, find.text('Muat pesanan lainnya'));
+      expect(requested, ['1', '2', '2']);
+      expect(find.text('GAIA-8 · Kemeja · @toko'), findsOneWidget);
+      expect(find.text('Muat pesanan lainnya'), findsNothing);
+      await choose(tester, 'Pesanan selesai', 'GAIA-9 · Kemeja · @toko');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('edit preserves order identity and deletion needs confirmation', (
     tester,
   ) async {
@@ -263,6 +333,33 @@ void main() {
     await tap(tester, find.text('Berikutnya'));
     expect(requested, ['1', '2']);
     expect(find.text('Halaman 2'), findsOneWidget);
+  });
+
+  testWidgets('an invalid review page can return to the first page', (
+    tester,
+  ) async {
+    final pending = Completer<http.Response>();
+    final requested = <String?>[];
+    await openReviews(
+      tester,
+      handler: (request) async {
+        final number = request.url.queryParameters['page'];
+        requested.add(number);
+        if (number == '2') return pending.future;
+        return json(page([review()], next: true));
+      },
+    );
+    await tester.ensureVisible(find.text('Berikutnya'));
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pump();
+    pending.complete(json({'detail': 'Invalid page.'}, 404));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Invalid page.'), findsOneWidget);
+    await tap(tester, find.text('Kembali ke halaman pertama'));
+    expect(requested, ['1', '2', '1']);
+    expect(find.text('Halaman 1'), findsOneWidget);
+    expect(find.text('Pengiriman rapi'), findsOneWidget);
+    expect(find.textContaining('Invalid page.'), findsNothing);
   });
 
   testWidgets('logout discards a pending private response', (tester) async {

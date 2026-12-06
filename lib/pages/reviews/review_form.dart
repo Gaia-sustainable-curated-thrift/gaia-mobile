@@ -51,21 +51,23 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     setState(() => _error = '$error');
   }
 
-  Future<void> _loadOrders() async {
-    if (!_sameSession || _loading) return;
+  Future<void> _loadOrders({bool loadMore = false}) async {
+    if (!_sameSession || _loading || (loadMore && !_hasNext)) return;
+    final page = loadMore ? _orderPage + 1 : 1;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final result = await widget.api.fetchOrders(
-        token: _token!,
-        page: _orderPage + 1,
-      );
+      final result = await widget.api.fetchOrders(token: _token!, page: page);
       if (!mounted || !_sameSession) return;
       setState(() {
+        if (!loadMore) {
+          _orders.clear();
+          _orderId = null;
+        }
         _orders.addAll(result.items);
-        _orderPage++;
+        _orderPage = page;
         _hasNext = result.hasNext;
       });
     } catch (error) {
@@ -206,7 +208,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                                 TextButton(
                                   onPressed: _loading || _saving
                                       ? null
-                                      : _loadOrders,
+                                      : () => _loadOrders(loadMore: true),
                                   child: const Text('Muat pesanan lainnya'),
                                 ),
                               const SizedBox(height: 16),

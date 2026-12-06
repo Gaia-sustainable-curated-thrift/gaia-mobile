@@ -259,6 +259,14 @@ class _ReviewPageState extends State<ReviewPage> {
                             onPressed: _reload,
                             child: const Text('Coba lagi'),
                           ),
+                          if (_page > 1)
+                            TextButton(
+                              onPressed: () {
+                                _page = 1;
+                                _reload();
+                              },
+                              child: const Text('Kembali ke halaman pertama'),
+                            ),
                         ],
                       ),
                     ),
