@@ -11,6 +11,7 @@ import 'package:gaia_mobile/pages/reviews/review_form.dart';
 import 'package:gaia_mobile/services/review_api.dart';
 import 'package:gaia_mobile/services/user_api.dart';
 import 'package:gaia_mobile/services/user_session.dart';
+import 'package:gaia_mobile/theme/gaia_theme.dart';
 
 const order = {
   'id': 8,
@@ -66,6 +67,7 @@ Future<UserSession> openReviews(
     UserScope(
       session: session,
       child: MaterialApp(
+        theme: GaiaTheme.light,
         home: Scaffold(body: ReviewPage(api: api)),
       ),
     ),
