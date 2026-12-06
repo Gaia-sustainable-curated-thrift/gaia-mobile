@@ -28,7 +28,7 @@ GAIA Mobile membantu pengguna menemukan pakaian preloved dan menggunakan marketp
 | Product / Listing | Katalog dan detail produk | `GET /api/products/`, `GET /api/products/<id>/`; operasi tulis memerlukan autentikasi |
 | Chat / Messaging | Inbox dan percakapan | Dalam pengembangan |
 | Transaksi | Keranjang dan pesanan | Dalam pengembangan |
-| Review & Rating | Review seller | Dalam pengembangan |
+| Review & Rating | Review seller, rating, dan interaksi buyer/seller | `/api/reviews/`; lihat [modul Review](#modul-review--rating) |
 
 Data Product berasal dari endpoint Django REST Framework, bukan katalog statis dalam aplikasi.
 
@@ -98,6 +98,35 @@ dart run tool/user_api_smoke.dart http://127.0.0.1:8897/api/accounts/
 Smoke test membuat akun sementara, menjalankan HTTP nyata dari Dart ke Django, memeriksa unggah foto, profil, wishlist, serta pencabutan token setelah logout, lalu menghapus akun sementara. Hanya host localhost/127.0.0.1 diizinkan oleh script.
 
 Halaman/navigasi dan API User sudah terhubung; backend produksi sudah dideploy. Verifikasi registrasi/login/profil dilakukan menggunakan HTTP nyata terhadap database lokal terisolasi; pemeriksaan produksi dilakukan secara read-only tanpa mengubah akun pengguna. Pengiriman email ke inbox produksi belum diuji dan bergantung pada konfigurasi SMTP. Poin Aturan Umum nomor 6 tetap perlu dicocokkan dengan dokumen tugas lengkap.
+
+## Modul Review & Rating
+
+Penanggung jawab: **Keisha Janice Maulina Napitupulu (2506551232)**.
+Tab Review menampilkan review dan rating seller dari API Django, dengan pilihan
+Semua review dan Review saya serta tombol perpindahan halaman. Buyer yang login
+dapat memilih pesanan selesai untuk membuat review, lalu mengedit atau menghapus
+review sendiri. Form berisi rating 1-5, judul, dan komentar.
+
+Flutter menggunakan token dari `UserSession` yang sama dengan modul akun.
+`ReviewApi` mengirim HTTP asinkron dan mem-parsing JSON menjadi model `Review`
+dan `ReviewOrder`. `FutureBuilder` menampilkan loading, error, dan data;
+`setState` memperbarui pilihan halaman dan memuat ulang data setelah CRUD.
+Reviewer berasal dari login dan seller ditentukan backend dari pesanan;
+Flutter tidak mengirim identitas reviewer/seller saat membuat review.
+Data disimpan pada tabel Django yang sama dengan website.
+
+Backend pendamping ada di branch `feat/review-mobile-api` pada repository Gaia.
+Branch tersebut perlu digabung dan di-deploy ke PWS agar endpoint pilihan
+pesanan dan autentikasi token Review tersedia pada server produksi.
+Pengujian otomatis tidak berarti deployment produksi sudah selesai.
+
+Panduan endpoint, pengecekan ketentuan tugas, dan skenario demo tersedia di
+[panduan modul Review](docs/review-rating.md).
+
+```bash
+flutter test test/review_api_test.dart test/review_navigation_test.dart
+flutter run --dart-define=GAIA_REVIEW_API_BASE_URL=http://10.0.2.2:8000/api/reviews/ --dart-define=GAIA_USER_API_BASE_URL=http://10.0.2.2:8000/api/accounts/
+```
 
 ## Alur integrasi data
 
