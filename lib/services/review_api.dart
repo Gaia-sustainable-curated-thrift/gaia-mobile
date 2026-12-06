@@ -6,19 +6,14 @@ import 'package:http/http.dart' as http;
 import '../models/review.dart';
 
 class ReviewApiException implements Exception {
-  const ReviewApiException(
-    this.message, {
-    this.statusCode,
-    this.sessionExpired = false,
-  });
+  const ReviewApiException(this.message, {this.sessionExpired = false});
   final String message;
-  final int? statusCode;
   final bool sessionExpired;
   @override
   String toString() => message;
 }
 
-/// Uses the existing UserSession token. No separate login or stored credentials.
+/// Semua HTTP ada di sini; widget cukup memanggil fetch, save, atau delete.
 class ReviewApi {
   ReviewApi({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
@@ -31,73 +26,39 @@ class ReviewApi {
   final http.Client _client;
   final Uri _base;
 
-  Future<ReviewResults<ReviewSeller>> sellers({
-    int page = 1,
-    String search = '',
-    String? token,
-  }) async => ReviewResults.fromJson(
-    await _request(
-      'GET',
-      'sellers/',
-      token: token,
-      query: {
-        'page': '$page',
-        if (search.trim().isNotEmpty) 'search': search.trim(),
-      },
-    ),
-    ReviewSeller.fromJson,
-  );
-
-  Future<ReviewResults<Review>> reviews({
-    int? seller,
+  Future<ReviewList> fetchReviews({
     bool mine = false,
     int page = 1,
-    int? rating,
-    String sort = 'newest',
     String? token,
-  }) async => ReviewResults.fromJson(
-    await _request(
-      'GET',
-      mine ? 'mine/' : (seller == null ? '' : 'seller/$seller/'),
-      token: token,
-      query: {
-        'page': '$page',
-        'sort': sort,
-        if (rating != null) 'rating': '$rating',
-      },
-    ),
-    Review.fromJson,
+  }) async => ReviewList.fromJson(
+    await _request('GET', mine ? 'mine/' : '', token: token, page: page),
   );
 
-  Future<ReviewSummary> summary(int seller, {String? token}) async =>
-      ReviewSummary.fromJson(
-        await _request('GET', 'seller/$seller/summary/', token: token),
-      );
-
-  Future<ReviewResults<ReviewOrder>> eligibleOrders({
+  Future<ReviewOrderList> fetchOrders({
     required String token,
-    int? seller,
     int page = 1,
-  }) async => ReviewResults.fromJson(
-    await _request(
-      'GET',
-      seller == null ? 'eligible-orders/' : 'seller/$seller/eligible-orders/',
-      token: token,
-      query: {'page': '$page'},
-    ),
-    ReviewOrder.fromJson,
+  }) async => ReviewOrderList.fromJson(
+    await _request('GET', 'eligible-orders/', token: token, page: page),
   );
 
   Future<void> save({
     required String token,
-    required Map<String, dynamic> data,
+    required int rating,
+    required String title,
+    required String comment,
+    int? order,
     int? id,
   }) async {
     await _request(
       id == null ? 'POST' : 'PATCH',
       id == null ? '' : '$id/',
       token: token,
-      data: data,
+      data: {
+        if (id == null) 'order': order,
+        'rating': rating,
+        'title': title.trim(),
+        'comment': comment.trim(),
+      },
     );
   }
 
@@ -105,41 +66,16 @@ class ReviewApi {
     await _request('DELETE', '$id/', token: token);
   }
 
-  Future<void> helpful(int id, {required String token}) async {
-    await _request('POST', '$id/helpful/', token: token);
-  }
-
-  Future<void> reply(int id, String? text, {required String token}) async {
-    await _request(
-      text == null ? 'DELETE' : 'POST',
-      '$id/reply/',
-      token: token,
-      data: text == null ? null : {'reply': text.trim()},
-    );
-  }
-
-  Future<void> report(
-    int id, {
-    required String token,
-    required String reason,
-    required String details,
-  }) async {
-    await _request(
-      'POST',
-      '$id/report/',
-      token: token,
-      data: {'reason': reason, 'details': details.trim()},
-    );
-  }
-
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
     String? token,
-    Map<String, String>? query,
+    int? page,
     Map<String, dynamic>? data,
   }) async {
-    final uri = _base.resolve(path).replace(queryParameters: query);
+    final uri = _base
+        .resolve(path)
+        .replace(queryParameters: page == null ? null : {'page': '$page'});
     final request = http.Request(method, uri)
       ..followRedirects = false
       ..headers['Accept'] = 'application/json';
@@ -172,11 +108,7 @@ class ReviewApi {
                   })
                   .join('\n')
             : 'Permintaan review gagal (${response.statusCode}).';
-        throw ReviewApiException(
-          message,
-          statusCode: response.statusCode,
-          sessionExpired: expired,
-        );
+        throw ReviewApiException(message, sessionExpired: expired);
       }
       if (body is! Map<String, dynamic>) throw const FormatException();
       return body;
