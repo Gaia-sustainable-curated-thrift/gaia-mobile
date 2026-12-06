@@ -71,7 +71,7 @@ bukan jaminan skor; dosen/asisten menilai implementasi dan penguasaan saat demo.
 | Flutter Foundation, Widget and Layouting | 25% | Struktur dua layar, widget Material, batas lebar, form scrollable dan tes keyboard pada 320 px. |
 | API Integration and Data Transaction (CRUD) | 20% | GET/POST/PATCH/DELETE, loading/error/success, token bersama, serta pemuatan ulang data. |
 | Event Handling Implementation | 20% | Validasi wajib/rating/panjang input, konfirmasi hapus, feedback snackbar, dan tombol dinonaktifkan saat request. |
-| Git Contribution & Code Ownership | 10% | Branch sendiri dan perubahan terfokus; commit/push dilakukan manual setelah pemilik meninjau. |
+| Git Contribution & Code Ownership | 10% | Saya memakai branch sendiri dan memeriksa perubahan sebelum commit/push manual. |
 | Live Coding with Asdos | 15% | Penjelasan alur empat file dan latihan perubahan kecil di bawah. |
 | Group Presentation (Individual Performance) | 10% | Alur demo lengkap, penjelasan validasi, dan jawaban Q&A dengan pemahaman sendiri. |
 
@@ -143,15 +143,40 @@ flutter test --no-pub
 ```
 
 Tes Flutter menggunakan respons API uji. Backend memakai database pengujian
-terpisah. Tes bukan pengganti demo integrasi HTTP nyata di PWS/perangkat.
+terpisah. Sebanyak 108 tes modul reviews backend dan 27 tes Flutter lulus pada
+pemeriksaan lokal, serta analyzer Flutter tidak menemukan masalah.
+
+## Hasil pengujian integrasi
+
+Pada 6 Desember 2026:
+
+- [Backend PR #40](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/40)
+  sudah digabung; CI backend/browser dan workflow deployment setelah merge berhasil.
+- [Flutter PR #10](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile/pull/10)
+  sudah digabung.
+- Saya menguji CRUD melalui Flutter Web dengan backend lokal dan PWS.
+  Review yang dibuat dan diedit terlihat pada API serta halaman review seller
+  website PWS; review uji yang dihapus melalui Flutter hilang dari website.
+- Token akun PWS berhasil dipakai untuk mengambil pilihan pesanan selesai.
+  Request tanpa login dan token tidak valid juga diperiksa secara read-only:
+  keduanya ditolak oleh endpoint yang bersangkutan.
+- Validasi form kosong diuji manual pada lingkungan lokal. Pengujian otomatis
+  mencakup form pada 320 px dengan keyboard, error server, dan pergantian sesi.
+
+Status `completed` pada pesanan uji disiapkan melalui admin sebagai simulasi;
+ini tidak membuktikan proses pembayaran eksternal. Pengujian Flutter Web belum
+menggantikan pengujian build APK dan perangkat Android.
+
+## Langkah yang masih perlu diselesaikan
 
 - Tinjau perubahan lokal, lalu stage/commit/push manual per bagian yang selesai.
-- Gabungkan branch backend `feat/review-mobile-api` dan deploy PWS. Dukungan token
-  dan pilihan pesanan harus tersedia sebelum demo mobile pada server produksi.
-- Siapkan buyer/seller/pesanan `completed` dari alur transaksi tim atau admin
-  menggunakan data demo. Jangan memaksakan status pesanan nyata.
-- Uji CRUD mobile dan kesamaan data website pada emulator/perangkat.
+- Untuk sesi demo berikutnya, siapkan buyer/seller/pesanan `completed` khusus uji
+  dari alur transaksi tim atau admin. Jangan memaksakan status pesanan nyata.
+- Uji CRUD aplikasi Android dan kesamaan data website pada emulator/perangkat.
 - Tinjau desain bersama tim dan buat APK dengan logo kelompok; unggah ke GitHub
   Releases dan Bitrise, lalu isi tautan APK di README sesuai PDF.
-- Lengkapi AI disclosure secara jujur: bantuan AI untuk implementasi/refactoring,
-  tes dan dokumentasi; pemilik modul perlu meninjau dan memahami kode sendiri.
+- Pelajari alur kode dan coba latihan perubahan kecil sebelum demo.
+
+ChatGPT digunakan untuk membantu penulisan dan penyederhanaan kode, tes otomatis,
+serta dokumentasi. Saya menguji alur review secara manual di lingkungan lokal
+dan PWS.
