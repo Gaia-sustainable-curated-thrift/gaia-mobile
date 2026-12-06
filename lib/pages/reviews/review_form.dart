@@ -1,0 +1,263 @@
+import 'package:flutter/material.dart';
+
+import '../../models/review.dart';
+import '../../services/review_api.dart';
+import '../../services/user_session.dart';
+
+/// Satu form untuk tambah dan edit. Saat edit, pesanan tidak dapat diganti.
+class ReviewFormPage extends StatefulWidget {
+  const ReviewFormPage({super.key, required this.api, this.review});
+  final ReviewApi api;
+  final Review? review;
+  @override
+  State<ReviewFormPage> createState() => _ReviewFormPageState();
+}
+
+class _ReviewFormPageState extends State<ReviewFormPage> {
+  final _form = GlobalKey<FormState>();
+  late final _title = TextEditingController(text: widget.review?.title ?? '');
+  late final _comment = TextEditingController(
+    text: widget.review?.comment ?? '',
+  );
+  late int? _rating = widget.review?.rating;
+  late UserSession _session;
+  String? _token, _error;
+  bool _initialized = false,
+      _loading = false,
+      _saving = false,
+      _hasNext = false;
+  int _orderPage = 0;
+  int? _orderId;
+  final List<ReviewOrder> _orders = [];
+
+  bool get _sameSession => _token != null && _session.api.token == _token;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _session = UserScope.of(context);
+    if (!_initialized) {
+      _initialized = true;
+      _token = _session.api.token;
+      if (widget.review == null && _sameSession) _loadOrders();
+    }
+  }
+
+  void _showError(Object error) {
+    if (error is ReviewApiException && error.sessionExpired && _sameSession) {
+      _session.clear();
+    }
+    setState(() => _error = '$error');
+  }
+
+  Future<void> _loadOrders() async {
+    if (!_sameSession || _loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.api.fetchOrders(
+        token: _token!,
+        page: _orderPage + 1,
+      );
+      if (!mounted || !_sameSession) return;
+      setState(() {
+        _orders.addAll(result.items);
+        _orderPage++;
+        _hasNext = result.hasNext;
+      });
+    } catch (error) {
+      if (mounted && _sameSession) _showError(error);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_sameSession || !_form.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.api.save(
+        token: _token!,
+        id: widget.review?.id,
+        order: _orderId,
+        rating: _rating!,
+        title: _title.text,
+        comment: _comment.text,
+      );
+      if (mounted && _sameSession) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted && _sameSession) _showError(error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _comment.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.review == null ? 'Tulis review' : 'Edit review'),
+    ),
+    body: SafeArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          // ListView dapat digulir saat keyboard terbuka di layar kecil.
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              if (!_sameSession) ...[
+                const Text(
+                  'Sesi berubah atau berakhir. Masuk kembali melalui tab Akun.',
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Kembali'),
+                ),
+              ] else ...[
+                const Text(
+                  'Nilai pelayanan seller. Satu pesanan selesai dapat diberi satu review.',
+                ),
+                const SizedBox(height: 16),
+                if (_loading) const LinearProgressIndicator(),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                if (widget.review == null && _orders.isEmpty) ...[
+                  if (!_loading && _error == null)
+                    const Text(
+                      'Belum ada pesanan yang bisa direview. Cek pesanan selesai di tab Transaksi.',
+                    ),
+                  TextButton(
+                    onPressed: _loading ? null : _loadOrders,
+                    child: const Text('Coba lagi'),
+                  ),
+                ] else
+                  Form(
+                    key: _form,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (widget.review == null) ...[
+                          DropdownButtonFormField<int>(
+                            key: ValueKey(_orders.length),
+                            initialValue: _orderId,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Pesanan selesai',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: [
+                              for (final order in _orders)
+                                DropdownMenuItem(
+                                  value: order.id,
+                                  child: Text(
+                                    order.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: _saving
+                                ? null
+                                : (value) => setState(() => _orderId = value),
+                            validator: (value) => value == null
+                                ? 'Pilih pesanan terlebih dahulu.'
+                                : null,
+                          ),
+                          if (_hasNext)
+                            TextButton(
+                              onPressed: _loading || _saving
+                                  ? null
+                                  : _loadOrders,
+                              child: const Text('Muat pesanan lainnya'),
+                            ),
+                          const SizedBox(height: 16),
+                        ],
+                        DropdownButtonFormField<int>(
+                          initialValue: _rating,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Rating',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            for (var i = 1; i <= 5; i++)
+                              DropdownMenuItem(
+                                value: i,
+                                child: Text('$i bintang'),
+                              ),
+                          ],
+                          onChanged: _saving
+                              ? null
+                              : (value) => _rating = value,
+                          validator: (value) =>
+                              value == null ? 'Pilih rating 1 sampai 5.' : null,
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _title,
+                          enabled: !_saving,
+                          maxLength: 100,
+                          decoration: const InputDecoration(
+                            labelText: 'Judul review',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
+                              ? 'Judul wajib diisi.'
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _comment,
+                          enabled: !_saving,
+                          maxLength: 2000,
+                          minLines: 3,
+                          maxLines: 6,
+                          decoration: const InputDecoration(
+                            labelText: 'Komentar',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
+                              ? 'Komentar wajib diisi.'
+                              : null,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: _saving || _loading ? null : _save,
+                          child: Text(
+                            _saving ? 'Menyimpan...' : 'Simpan review',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
