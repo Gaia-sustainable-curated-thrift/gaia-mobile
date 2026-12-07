@@ -1,0 +1,224 @@
+import 'package:flutter/material.dart';
+
+import '../design_system/gaia_design.dart';
+import '../models/product.dart';
+import '../services/product_api.dart';
+import 'product_page.dart';
+
+class ProductCollectionPage extends StatefulWidget {
+  const ProductCollectionPage({
+    super.key,
+    required this.title,
+    required this.onWishlist,
+    required this.onBag,
+    this.department,
+    this.initialCategory,
+    this.api,
+  });
+
+  final String title;
+  final String? department;
+  final String? initialCategory;
+  final VoidCallback onWishlist;
+  final VoidCallback onBag;
+  final ProductApi? api;
+
+  @override
+  State<ProductCollectionPage> createState() => _ProductCollectionPageState();
+}
+
+class _ProductCollectionPageState extends State<ProductCollectionPage> {
+  static const categories = ['Tops', 'Bottoms', 'Bags', 'Shoes'];
+  late Future<List<Product>> _future;
+  late int _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    final selected = categories.indexOf(widget.initialCategory ?? '');
+    _selected = selected < 0 ? 0 : selected;
+    _future = (widget.api ?? ProductApi()).fetchProducts();
+  }
+
+  void _openSearch() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Products')),
+          body: ProductPage(api: widget.api),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: Theme.of(context).copyWith(
+      textTheme: Theme.of(context).textTheme
+          .apply(fontFamily: 'PlusJakartaSans'),
+    ),
+    child: Scaffold(
+      backgroundColor: GaiaColors.greenLight,
+      body: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: GaiaNavBar(
+                onSearch: _openSearch,
+                onWishlist: widget.onWishlist,
+                onBag: widget.onBag,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 800),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 32, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 24,
+                                minHeight: 40,
+                              ),
+                              onPressed: () => Navigator.pop(context),
+                              icon: const Icon(
+                                Icons.arrow_back,
+                                color: GaiaColors.greenDark,
+                              ),
+                              tooltip: 'Back',
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                widget.title,
+                                style: GaiaText.heading,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (widget.department != null) ...[
+                          const SizedBox(height: 24),
+                          GaiaTabs(
+                            labels: categories,
+                            selected: _selected,
+                            onChanged: (index) =>
+                                setState(() => _selected = index),
+                          ),
+                        ],
+                        const SizedBox(height: 24),
+                        FutureBuilder<List<Product>>(
+                          future: _future,
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState !=
+                                ConnectionState.done) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            if (snapshot.hasError) {
+                              return Column(
+                                children: [
+                                  const Text('Produk belum bisa dimuat.'),
+                                  TextButton(
+                                    onPressed: () => setState(
+                                      () =>
+                                          _future = (widget.api ?? ProductApi())
+                                              .fetchProducts(),
+                                    ),
+                                    child: const Text('Coba lagi'),
+                                  ),
+                                ],
+                              );
+                            }
+                            final all = [...?snapshot.data];
+                            all.sort((a, b) {
+                              final time = (b.createdAt ?? DateTime(1970))
+                                  .compareTo(a.createdAt ?? DateTime(1970));
+                              return time != 0 ? time : b.id.compareTo(a.id);
+                            });
+                            if (widget.department != null &&
+                                all.isNotEmpty &&
+                                all.every(
+                                  (p) =>
+                                      p.department == null ||
+                                      p.department!.isEmpty,
+                                )) {
+                              return const Text(
+                                'Kategori Women dan Men belum tersedia dari server. Produk tidak dapat dipisahkan dengan akurat.',
+                              );
+                            }
+                            final products = widget.department == null
+                                ? all
+                                : all
+                                      .where(
+                                        (p) =>
+                                            p.department?.toLowerCase() ==
+                                                widget.department!
+                                                    .toLowerCase() &&
+                                            p.categoryName.toLowerCase() ==
+                                                categories[_selected]
+                                                    .toLowerCase(),
+                                      )
+                                      .toList();
+                            if (products.isEmpty) {
+                              return const Text(
+                                'Belum ada produk untuk kategori ini.',
+                              );
+                            }
+                            return GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate:
+                                  const SliverGridDelegateWithMaxCrossAxisExtent(
+                                    maxCrossAxisExtent: 250,
+                                    mainAxisExtent: 330,
+                                    crossAxisSpacing: 16,
+                                    mainAxisSpacing: 24,
+                                  ),
+                              itemCount: products.length,
+                              itemBuilder: (context, index) {
+                                final product = products[index];
+                                final price = product.price
+                                    .toString()
+                                    .replaceAllMapped(
+                                      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+                                      (m) => '${m[1]}.',
+                                    );
+                                void openDetail() => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        ProductDetailPage(product: product),
+                                  ),
+                                );
+                                return GaiaProductCard(
+                                  title: product.title,
+                                  subtitle: product.condition,
+                                  price: 'Rp$price',
+                                  imageUrl: product.imageUrl,
+                                  onTap: openDetail,
+                                  onAction: openDetail,
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

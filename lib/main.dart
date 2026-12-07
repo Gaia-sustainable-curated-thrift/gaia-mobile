@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'pages/product_page.dart';
+import 'pages/product_home_page.dart';
 import 'pages/transaction_page.dart';
 import 'pages/chat_page.dart';
 import 'pages/account_page.dart';
@@ -54,14 +54,6 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   int _selectedIndex = 0;
 
-  final List<Widget> _pages = const [
-    ProductPage(),
-    TransactionPage(),
-    ChatPage(),
-    AccountPage(),
-    ReviewPage(),
-  ];
-
   final List<String> _titles = const [
     'Produk GAIA',
     'Transaksi GAIA',
@@ -79,12 +71,23 @@ class _MainPageState extends State<MainPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_titles[_selectedIndex]),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
-      ),
-      body: _pages[_selectedIndex],
+      appBar: _selectedIndex == 0
+          ? null
+          : AppBar(
+              title: Text(_titles[_selectedIndex]),
+              backgroundColor: Colors.green,
+              foregroundColor: Colors.white,
+            ),
+      body: [
+        ProductHomePage(
+          onWishlist: () => _onItemTapped(3),
+          onBag: () => _onItemTapped(1),
+        ),
+        const TransactionPage(),
+        const ChatPage(),
+        const AccountPage(),
+        const ReviewPage(),
+      ][_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,

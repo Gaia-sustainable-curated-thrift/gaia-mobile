@@ -8,6 +8,8 @@ class Product {
     required this.categoryName,
     required this.sellerName,
     required this.imageUrl,
+    this.createdAt,
+    this.department,
   });
 
   final int id;
@@ -18,15 +20,19 @@ class Product {
   final String categoryName;
   final String sellerName;
   final String? imageUrl;
+  final DateTime? createdAt;
+  final String? department;
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
-        id: json['id'] as int,
-        title: json['title'] as String? ?? 'Untitled product',
-        description: json['description'] as String? ?? '',
-        price: (json['price'] as num?)?.toInt() ?? 0,
-        condition: json['condition'] as String? ?? 'good',
-        categoryName: json['category_name'] as String? ?? 'Uncategorized',
-        sellerName: json['seller_name'] as String? ?? 'GAIA seller',
-        imageUrl: json['image_url'] as String?,
-      );
+    id: json['id'] as int,
+    title: json['title'] as String? ?? 'Untitled product',
+    description: json['description'] as String? ?? '',
+    price: (json['price'] as num?)?.toInt() ?? 0,
+    condition: json['condition'] as String? ?? 'good',
+    categoryName: json['category_name'] as String? ?? 'Uncategorized',
+    sellerName: json['seller_name'] as String? ?? 'GAIA seller',
+    imageUrl: json['image_url'] as String?,
+    createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+    department: json['department'] as String?,
+  );
 }

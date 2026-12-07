@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gaia_mobile/models/product.dart';
+import 'package:gaia_mobile/pages/product_collection_page.dart';
+import 'package:gaia_mobile/services/product_api.dart';
+
+class FakeProducts extends ProductApi {
+  @override
+  Future<List<Product>> fetchProducts() async => [
+    Product(
+      id: 1,
+      title: 'Old item',
+      description: '',
+      price: 100,
+      condition: 'good',
+      categoryName: 'Tops',
+      sellerName: 'seller',
+      imageUrl: null,
+      createdAt: DateTime(2024),
+    ),
+    Product(
+      id: 2,
+      title: 'New item',
+      description: '',
+      price: 200,
+      condition: 'good',
+      categoryName: 'Tops',
+      sellerName: 'seller',
+      imageUrl: null,
+      createdAt: DateTime(2025),
+    ),
+  ];
+}
+
+void main() {
+  testWidgets('Picked for you orders products by newest first', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductCollectionPage(
+          title: 'Picked For You',
+          api: FakeProducts(),
+          onBag: () {},
+          onWishlist: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('New item')).dx,
+      lessThan(tester.getTopLeft(find.text('Old item')).dx),
+    );
+  });
+
+  testWidgets(
+    'missing department is shown honestly instead of misclassifying',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProductCollectionPage(
+            title: 'Shop Women’s',
+            department: 'Women',
+            api: FakeProducts(),
+            onBag: () {},
+            onWishlist: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('belum tersedia dari server'), findsOneWidget);
+      expect(find.text('New item'), findsNothing);
+    },
+  );
+}
