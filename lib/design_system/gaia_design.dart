@@ -137,54 +137,75 @@ class GaiaNavBar extends StatelessWidget {
     required this.onSearch,
     required this.onWishlist,
     required this.onBag,
+    this.searchController,
+    this.onSearchChanged,
+    this.onSearchSubmitted,
+    this.autofocus = false,
+    this.onBack,
+    this.wishlistButton,
   });
   final VoidCallback onSearch;
   final VoidCallback onWishlist;
   final VoidCallback onBag;
+  final TextEditingController? searchController;
+  final ValueChanged<String>? onSearchChanged;
+  final ValueChanged<String>? onSearchSubmitted;
+  final bool autofocus;
+  final VoidCallback? onBack;
+  final Widget? wishlistButton;
   @override
   Widget build(BuildContext context) => Container(
     color: const Color(0xFFFEFEFE),
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     child: Row(
       children: [
+        if (onBack != null) ...[
+          IconButton(
+            onPressed: onBack,
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back, color: GaiaColors.greenDark),
+          ),
+          const SizedBox(width: 12),
+        ],
         Expanded(
-          child: InkWell(
-            onTap: onSearch,
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: GaiaColors.greenHover,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.search,
-                    size: 20,
-                    color: GaiaColors.greenDark,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      'Search coats...',
-                      overflow: TextOverflow.ellipsis,
-                      style: GaiaText.body.copyWith(
-                        color: const Color(0xFF959593),
-                      ),
-                    ),
-                  ),
-                ],
+          child: SizedBox(
+            height: 48,
+            child: TextField(
+              controller: searchController,
+              readOnly: searchController == null,
+              onTap: searchController == null ? onSearch : null,
+              onChanged: onSearchChanged,
+              onSubmitted: onSearchSubmitted,
+              autofocus: autofocus,
+              textInputAction: TextInputAction.search,
+              style: GaiaText.body,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: GaiaColors.greenHover,
+                prefixIcon: const Icon(
+                  Icons.search,
+                  size: 20,
+                  color: GaiaColors.greenDark,
+                ),
+                hintText: 'Search coats...',
+                hintStyle: GaiaText.body.copyWith(
+                  color: const Color(0xFF959593),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
           ),
         ),
-        IconButton(
-          onPressed: onWishlist,
-          tooltip: 'Wishlist',
-          icon: const Icon(Icons.favorite_border),
-        ),
+        wishlistButton ??
+            IconButton(
+              onPressed: onWishlist,
+              tooltip: 'Wishlist',
+              icon: const Icon(Icons.favorite_border),
+            ),
         IconButton(
           onPressed: onBag,
           tooltip: 'Shopping bag',

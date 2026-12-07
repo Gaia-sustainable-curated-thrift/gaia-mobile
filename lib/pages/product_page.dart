@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/product.dart';
+import '../models/product_labels.dart';
+import '../design_system/gaia_design.dart';
 import '../services/product_api.dart';
 import '../services/user_session.dart';
+import 'product_search_page.dart';
 
 class ProductPage extends StatefulWidget {
   const ProductPage({super.key, this.api, this.initialCategory});
@@ -164,7 +167,7 @@ class _ProductPageState extends State<ProductPage> {
                                   (category) => Padding(
                                     padding: const EdgeInsets.only(right: 8),
                                     child: ChoiceChip(
-                                      label: Text(category),
+                                      label: Text(categoryLabel(category)),
                                       selected: _category == category,
                                       selectedColor: const Color(0xFFD1D2BE),
                                       onSelected: (_) =>
@@ -268,7 +271,7 @@ class _ProductCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    product.categoryName,
+                    categoryLabel(product.categoryName),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall
@@ -291,7 +294,7 @@ class _ProductCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _conditionLabel(product.condition),
+                    conditionLabel(product.condition),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall,
@@ -306,70 +309,116 @@ class _ProductCard extends StatelessWidget {
   }
 }
 
-class ProductDetailPage extends StatelessWidget {
+class ProductDetailPage extends StatefulWidget {
   const ProductDetailPage({super.key, required this.product});
 
   final Product product;
 
   @override
+  State<ProductDetailPage> createState() => _ProductDetailPageState();
+}
+
+class _ProductDetailPageState extends State<ProductDetailPage> {
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final product = widget.product;
+    void unavailable() {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Buka tab Akun atau Transaksi dari halaman utama.'),
+        ),
+      );
+    }
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Detail Produk'),
-        actions: [
-          if (UserScope.maybeOf(context) != null)
-            _SaveProductButton(productId: product.id),
-        ],
-      ),
-      body: ListView(
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: _ProductImage(url: product.imageUrl),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product.categoryName,
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  product.title,
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _rupiah(product.price),
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.bold,
+      body: SafeArea(
+        child: ListView(
+          children: [
+            GaiaNavBar(
+              onBack: () => Navigator.pop(context),
+              onSearch: () {},
+              searchController: _searchController,
+              onSearchSubmitted: (value) async {
+                if (value.trim().isEmpty) return;
+                FocusScope.of(context).unfocus();
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => ProductSearchPage(
+                      initialQuery: value.trim(),
+                      onWishlist: unavailable,
+                      onBag: unavailable,
+                    ),
                   ),
-                ),
-                const Divider(height: 32),
-                Text('Kondisi: ${_conditionLabel(product.condition)}'),
-                const SizedBox(height: 16),
-                Text(
-                  'Deskripsi',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  product.description.isEmpty
-                      ? 'Belum ada deskripsi.'
-                      : product.description,
-                ),
-                const SizedBox(height: 20),
-                Text('Dijual oleh ${product.sellerName}'),
-              ],
+                );
+                if (mounted) _searchController.clear();
+              },
+              onWishlist: unavailable,
+              onBag: unavailable,
+              wishlistButton: UserScope.maybeOf(context) == null
+                  ? null
+                  : _SaveProductButton(productId: product.id),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Text('Detail Produk', style: GaiaText.heading),
+            ),
+            AspectRatio(
+              aspectRatio: 1,
+              child: _ProductImage(url: product.imageUrl),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    categoryLabel(product.categoryName),
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    product.title,
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _rupiah(product.price),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Divider(height: 32),
+                  Text('Kondisi: ${conditionLabel(product.condition)}'),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Deskripsi',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    product.description.isEmpty
+                        ? 'Belum ada deskripsi.'
+                        : product.description,
+                  ),
+                  const SizedBox(height: 20),
+                  Text('Dijual oleh ${product.sellerName}'),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -489,10 +538,3 @@ String _rupiah(int value) {
   );
   return 'Rp$grouped';
 }
-
-String _conditionLabel(String value) => switch (value) {
-  'excellent' => 'Sangat baik',
-  'good' => 'Baik',
-  'signs_of_wear' => 'Ada tanda pemakaian',
-  _ => value,
-};

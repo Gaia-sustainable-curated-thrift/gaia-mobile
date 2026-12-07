@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
 import '../models/product.dart';
+import '../models/product_labels.dart';
 import '../services/product_api.dart';
 import 'product_page.dart';
+import 'product_search_page.dart';
 
 class ProductCollectionPage extends StatefulWidget {
   const ProductCollectionPage({
@@ -31,6 +33,7 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
   static const categories = ['Tops', 'Bottoms', 'Bags', 'Shoes'];
   late Future<List<Product>> _future;
   late int _selected;
+  final _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -40,16 +43,33 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
     _future = (widget.api ?? ProductApi()).fetchProducts();
   }
 
-  void _openSearch() {
-    Navigator.push(
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openSearch(String query) async {
+    if (query.trim().isEmpty) return;
+    FocusScope.of(context).unfocus();
+    await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Products')),
-          body: ProductPage(api: widget.api),
+        builder: (routeContext) => ProductSearchPage(
+          api: widget.api,
+          initialQuery: query.trim(),
+          onWishlist: () {
+            Navigator.pop(routeContext);
+            widget.onWishlist();
+          },
+          onBag: () {
+            Navigator.pop(routeContext);
+            widget.onBag();
+          },
         ),
       ),
     );
+    if (mounted) _searchController.clear();
   }
 
   @override
@@ -65,7 +85,10 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
           slivers: [
             SliverToBoxAdapter(
               child: GaiaNavBar(
-                onSearch: _openSearch,
+                onBack: () => Navigator.pop(context),
+                onSearch: () {},
+                searchController: _searchController,
+                onSearchSubmitted: _openSearch,
                 onWishlist: widget.onWishlist,
                 onBag: widget.onBag,
               ),
@@ -79,34 +102,11 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            IconButton(
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 24,
-                                minHeight: 40,
-                              ),
-                              onPressed: () => Navigator.pop(context),
-                              icon: const Icon(
-                                Icons.arrow_back,
-                                color: GaiaColors.greenDark,
-                              ),
-                              tooltip: 'Back',
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                widget.title,
-                                style: GaiaText.heading,
-                              ),
-                            ),
-                          ],
-                        ),
+                        Text(widget.title, style: GaiaText.heading),
                         if (widget.department != null) ...[
                           const SizedBox(height: 24),
                           GaiaTabs(
-                            labels: categories,
+                            labels: categories.map(categoryLabel).toList(),
                             selected: _selected,
                             onChanged: (index) =>
                                 setState(() => _selected = index),
@@ -200,7 +200,7 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                 );
                                 return GaiaProductCard(
                                   title: product.title,
-                                  subtitle: product.condition,
+                                  subtitle: conditionLabel(product.condition),
                                   price: 'Rp$price',
                                   imageUrl: product.imageUrl,
                                   onTap: openDetail,

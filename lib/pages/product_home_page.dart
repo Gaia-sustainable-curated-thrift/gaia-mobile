@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
 import '../models/product.dart';
+import '../models/product_labels.dart';
 import '../services/product_api.dart';
 import 'product_collection_page.dart';
 import 'product_page.dart';
+import 'product_search_page.dart';
 
 const _green = GaiaColors.greenDark;
 const _light = GaiaColors.greenLight;
@@ -27,6 +29,7 @@ class ProductHomePage extends StatefulWidget {
 
 class _ProductHomePageState extends State<ProductHomePage> {
   late Future<List<Product>> _products;
+  final _searchController = TextEditingController();
   int _categoryTab = 0;
 
   @override
@@ -35,24 +38,17 @@ class _ProductHomePageState extends State<ProductHomePage> {
     _products = (widget.api ?? ProductApi()).fetchProducts();
   }
 
-  void _openCatalog([String? category]) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Products')),
-          body: ProductPage(api: widget.api, initialCategory: category),
-        ),
-      ),
-    );
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _openCollection({String? department, String? category}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (routeContext) => ProductCollectionPage(
-          title: department == null
-              ? 'Picked For You'
-              : 'Shop ${department == 'Women' ? 'Women’s' : 'Men’s'}',
+          title: department == null ? 'Picked For You' : 'Shop $department',
           department: department,
           initialCategory: category,
           api: widget.api,
@@ -67,6 +63,28 @@ class _ProductHomePageState extends State<ProductHomePage> {
         ),
       ),
     );
+  }
+
+  Future<void> _openSearch(String query) async {
+    if (query.trim().isEmpty) return;
+    FocusScope.of(context).unfocus();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => ProductSearchPage(
+          api: widget.api,
+          initialQuery: query.trim(),
+          onWishlist: () {
+            Navigator.pop(routeContext);
+            widget.onWishlist();
+          },
+          onBag: () {
+            Navigator.pop(routeContext);
+            widget.onBag();
+          },
+        ),
+      ),
+    );
+    if (mounted) _searchController.clear();
   }
 
   @override
@@ -84,7 +102,9 @@ class _ProductHomePageState extends State<ProductHomePage> {
             slivers: [
               SliverToBoxAdapter(
                 child: GaiaNavBar(
-                  onSearch: () => _openCatalog(),
+                  onSearch: () {},
+                  searchController: _searchController,
+                  onSearchSubmitted: _openSearch,
                   onWishlist: widget.onWishlist,
                   onBag: widget.onBag,
                 ),
@@ -312,7 +332,7 @@ class _Categories extends StatelessWidget {
       const _Heading('Shop By Categories'),
       const SizedBox(height: 24),
       GaiaTabs(
-        labels: const ['Women’s', 'Men’s'],
+        labels: const ['Women', 'Men'],
         selected: selected,
         onChanged: onChanged,
       ),
@@ -355,7 +375,7 @@ class _Categories extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    category.$1,
+                    categoryLabel(category.$1),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -483,7 +503,7 @@ class _HomeProductCard extends StatelessWidget {
     );
     return GaiaProductCard(
       title: product.title,
-      subtitle: product.condition,
+      subtitle: conditionLabel(product.condition),
       price: 'Rp$price',
       imageUrl: product.imageUrl,
       onTap: openDetail,
