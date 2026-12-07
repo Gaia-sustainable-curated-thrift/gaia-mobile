@@ -1,4 +1,3 @@
-
 class Transaction {
   const Transaction({
     required this.id,
@@ -13,6 +12,9 @@ class Transaction {
     required this.total,
     required this.paymentMethod,
     this.expiresAt,
+    this.courier = '',
+    this.trackingNumber = '',
+    this.statusNote = '',
   });
 
   final int id;
@@ -27,6 +29,9 @@ class Transaction {
   final int total;
   final String paymentMethod;
   final DateTime? expiresAt;
+  final String courier;
+  final String trackingNumber;
+  final String statusNote;
 
   factory Transaction.fromJson(Map<String, dynamic> json) {
     int toInt(dynamic value) {
@@ -46,9 +51,10 @@ class Transaction {
       shipping: toInt(json['shipping']),
       total: toInt(json['total']),
       paymentMethod: json['payment_method']?.toString() ?? '',
-      expiresAt: DateTime.tryParse(
-        json['expires_at']?.toString() ?? '',
-      ),
+      expiresAt: DateTime.tryParse(json['expires_at']?.toString() ?? ''),
+      courier: json['courier']?.toString() ?? '',
+      trackingNumber: json['tracking_number']?.toString() ?? '',
+      statusNote: json['status_note']?.toString() ?? '',
     );
   }
 }

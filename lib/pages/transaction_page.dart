@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,6 +5,10 @@ import 'package:flutter/material.dart';
 import '../models/transaction.dart';
 import '../services/transaction_api.dart';
 import '../services/user_session.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'package:flutter/services.dart';
 
 class TransactionPage extends StatefulWidget {
   const TransactionPage({super.key});
@@ -25,36 +28,41 @@ class _TransactionPageState extends State<TransactionPage> {
 
   Timer? _countdownTimer;
   bool _refreshingExpired = false;
+  DateTime? _lastExpiredRefresh;
 
   @override
   void initState() {
     super.initState();
 
-    _countdownTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) {
-        if (!mounted) return;
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
 
-        setState(() {});
+      setState(() {});
 
-        final now = DateTime.now();
+      final now = DateTime.now();
 
-        final hasExpiredPayment = _transactions.any(
-          (transaction) =>
-              transaction.status == 'awaiting_payment' &&
-              transaction.expiresAt != null &&
-              !transaction.expiresAt!.isAfter(now),
-        );
+      final hasExpiredPayment = _transactions.any(
+        (transaction) =>
+            transaction.status == 'awaiting_payment' &&
+            transaction.expiresAt != null &&
+            !transaction.expiresAt!.isAfter(now),
+      );
 
-        if (hasExpiredPayment && !_refreshingExpired) {
-          _refreshingExpired = true;
+      final canRefresh =
+          _lastExpiredRefresh == null ||
+          now.difference(_lastExpiredRefresh!) >= const Duration(seconds: 30);
 
-          _loadTransactions(_loadedToken).whenComplete(() {
+      if (hasExpiredPayment && !_refreshingExpired && canRefresh) {
+        _refreshingExpired = true;
+        _lastExpiredRefresh = now;
+
+        _loadTransactions(_loadedToken).whenComplete(() {
+          if (mounted) {
             _refreshingExpired = false;
-          });
-        }
-      },
-    );
+          }
+        });
+      }
+    });
   }
 
   @override
@@ -167,27 +175,21 @@ class _TransactionPageState extends State<TransactionPage> {
       return const SizedBox.shrink();
     }
 
-    final remaining =
-        transaction.expiresAt!.difference(DateTime.now());
+    final remaining = transaction.expiresAt!.difference(DateTime.now());
 
     if (remaining <= Duration.zero) {
       return const Padding(
         padding: EdgeInsets.only(top: 8),
         child: Text(
           'Waktu pembayaran habis. Memperbarui status...',
-          style: TextStyle(
-            color: Colors.red,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
         ),
       );
     }
 
     final hours = remaining.inHours.toString().padLeft(2, '0');
-    final minutes =
-        (remaining.inMinutes % 60).toString().padLeft(2, '0');
-    final seconds =
-        (remaining.inSeconds % 60).toString().padLeft(2, '0');
+    final minutes = (remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (remaining.inSeconds % 60).toString().padLeft(2, '0');
 
     final countdown = remaining.inHours > 0
         ? '$hours:$minutes:$seconds'
@@ -202,11 +204,7 @@ class _TransactionPageState extends State<TransactionPage> {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.timer_outlined,
-            color: Colors.deepOrange,
-            size: 20,
-          ),
+          const Icon(Icons.timer_outlined, color: Colors.deepOrange, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -290,9 +288,7 @@ class _TransactionPageState extends State<TransactionPage> {
                       Expanded(
                         child: Text(
                           transaction.number,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                       Text(
@@ -338,9 +334,7 @@ class _TransactionPageState extends State<TransactionPage> {
                               const SizedBox(height: 4),
                               Text(
                                 transaction.condition,
-                                style: const TextStyle(
-                                  color: Colors.grey,
-                                ),
+                                style: const TextStyle(color: Colors.grey),
                               ),
                             ],
                             const SizedBox(height: 8),
@@ -358,21 +352,15 @@ class _TransactionPageState extends State<TransactionPage> {
                     ],
                   ),
                   const Divider(height: 24),
-                  Text(
-                    'Subtotal: ${_formatPrice(transaction.subtotal)}',
-                  ),
-                  Text(
-                    'Pengiriman: ${_formatPrice(transaction.shipping)}',
-                  ),
+                  Text('Subtotal: ${_formatPrice(transaction.subtotal)}'),
+                  Text('Pengiriman: ${_formatPrice(transaction.shipping)}'),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
                         'Total',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       Text(
                         _formatPrice(transaction.total),
@@ -389,6 +377,53 @@ class _TransactionPageState extends State<TransactionPage> {
                       'Pembayaran: ${transaction.paymentMethod}',
                       style: const TextStyle(color: Colors.grey),
                     ),
+                  ],
+
+                  if (transaction.status == 'in_transit' ||
+                      transaction.status == 'completed') ...[
+                    const Divider(height: 24),
+                    const Text(
+                      'Informasi Pengiriman',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    if (transaction.courier.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text('Kurir: ${transaction.courier}'),
+                    ],
+                    if (transaction.trackingNumber.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Nomor Resi: ${transaction.trackingNumber}',
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Salin nomor resi',
+                            icon: const Icon(Icons.copy, size: 18),
+                            onPressed: () {
+                              Clipboard.setData(
+                                ClipboardData(text: transaction.trackingNumber),
+                              );
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Nomor resi berhasil disalin'),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (transaction.statusNote.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Keterangan: ${transaction.statusNote}'),
+                    ],
                   ],
                 ],
               ),
@@ -407,10 +442,7 @@ class _TransactionPageState extends State<TransactionPage> {
         color: Colors.grey.shade200,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Icon(
-        Icons.shopping_bag_outlined,
-        color: Colors.grey,
-      ),
+      child: const Icon(Icons.shopping_bag_outlined, color: Colors.grey),
     );
   }
 
@@ -431,10 +463,7 @@ class _TransactionPageState extends State<TransactionPage> {
                 const SizedBox(height: 16),
                 const Text(
                   'Belum ada transaksi',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -469,45 +498,39 @@ class _TransactionPageState extends State<TransactionPage> {
           ),
           Expanded(
             child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(),
-                  )
+                ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.error_outline,
-                                size: 48,
-                                color: Colors.grey,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                _error!,
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 16),
-                              ElevatedButton(
-                                onPressed: () =>
-                                    _loadTransactions(_loadedToken),
-                                child: const Text('Coba lagi'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : TabBarView(
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          _buildTransactionList('all'),
-                          _buildTransactionList('awaiting_payment'),
-                          _buildTransactionList('in_transit'),
-                          _buildTransactionList('completed'),
-                          _buildTransactionList('cancelled'),
+                          const Icon(
+                            Icons.error_outline,
+                            size: 48,
+                            color: Colors.grey,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(_error!, textAlign: TextAlign.center),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () => _loadTransactions(_loadedToken),
+                            child: const Text('Coba lagi'),
+                          ),
                         ],
                       ),
+                    ),
+                  )
+                : TabBarView(
+                    children: [
+                      _buildTransactionList('all'),
+                      _buildTransactionList('awaiting_payment'),
+                      _buildTransactionList('in_transit'),
+                      _buildTransactionList('completed'),
+                      _buildTransactionList('cancelled'),
+                    ],
+                  ),
           ),
         ],
       ),
