@@ -24,13 +24,163 @@ GAIA Mobile membantu pengguna menemukan pakaian preloved dan menggunakan marketp
 
 | Modul | Cakupan | Endpoint |
 | --- | --- | --- |
-| User / Authentication | Akun dan profil | Dalam pengembangan |
+| User / Authentication | Autentikasi, profil, wishlist, dan keamanan akun | `/api/accounts/`; lihat [integrasi User](#modul-user-integrasi-mobile-dan-web) |
 | Product / Listing | Katalog dan detail produk | `GET /api/products/`, `GET /api/products/<id>/`; operasi tulis memerlukan autentikasi |
 | Chat / Messaging | Inbox dan percakapan dengan seller atau Gaia Care | `GET /api/chat/conversations/` (`?q=`, `?filter=unread`), `GET /api/chat/conversations/<id>/`, `GET`/`POST /api/chat/conversations/<id>/messages/` (`?after=<id>`), `POST /api/chat/conversations/start/`; semua memerlukan autentikasi |
 | Transaksi | Keranjang dan pesanan | Dalam pengembangan |
-| Review & Rating | Review seller | Dalam pengembangan |
+| Review & Rating | Daftar, tambah, edit, dan hapus review seller dengan rating 1-5 | `/api/reviews/`; lihat [modul Review](#modul-review--rating) |
 
 Data Product berasal dari endpoint Django REST Framework, bukan katalog statis dalam aplikasi.
+
+## Modul User: integrasi mobile dan web
+
+Penanggung jawab: **Danar Iqbal Abi Zaidan Suharso (2506534371)**.
+Flutter memakai endpoint DRF `/api/accounts/` pada backend Django Gaia. Akun, profil, dan wishlist menggunakan tabel yang sama dengan web: perubahan profil/favorit dari salah satu aplikasi terlihat di aplikasi lain setelah dimuat ulang.
+
+Fitur terhubung:
+
+- Registrasi dan login menggunakan email atau username; validasi mengikuti form Django web.
+- Melihat dan mengedit profil, termasuk foto dari galeri (JPG, PNG, atau WebP hingga 2 MB). Email tetap hanya bisa dibaca.
+- Menyimpan produk dari ikon hati di detail produk; melihat wishlist dengan pagination 12 item, menghapus, dan undo.
+- Mengirim ulang verifikasi email dan memperbarui status verifikasi.
+- Ganti password, meminta reset melalui email, logout dengan konfirmasi, serta hapus akun lokal dengan password, frasa `DELETE`, dan persetujuan. Backend menolak penghapusan saat ada pesanan aktif.
+- Error jaringan, validasi backend, loading, dan sesi dicabut ditampilkan pada UI. Halaman privat memerlukan login.
+
+Tombol Google membuka login Gaia di browser. Sesi browser terpisah dari sesi Flutter karena API User belum punya pertukaran sesi Google. Akun tanpa password lokal memakai tautan penghapusan di web untuk konfirmasi lewat email.
+
+### Kontrak API User
+
+Semua respons berupa JSON; operasi 204 tidak mempunyai body. Endpoint privat memakai header `Authorization: Token <token>`. Login/register mengembalikan `{token, user}`; `user` memuat `id`, `full_name`, `username`, `email`, `phone`, `city`, `country`, `avatar_url`, `email_verified`, dan `has_password`. Error validasi berbentuk `{field: [pesan]}` atau `{detail: pesan}`.
+
+| Metode | Endpoint | Data / fungsi |
+| --- | --- | --- |
+| POST | `/api/accounts/register/` | `full_name`, `email`, `password1`, `password2` |
+| POST | `/api/accounts/login/` | `username` (email atau username), `password` |
+| POST | `/api/accounts/logout/` | Mencabut token; 204 |
+| GET, PATCH | `/api/accounts/me/` | Profil sendiri. PATCH menerima nama, username, phone, city, country, dan foto opsional di field `avatar` melalui multipart. |
+| DELETE | `/api/accounts/me/` | `password`, `confirmation: DELETE`, `acknowledge: true`; 204 |
+| GET | `/api/accounts/wishlist/?page=1` | `{count, next, previous, results}`; 12 item per halaman |
+| POST | `/api/accounts/wishlist/products/<product_id>/` | Menyimpan produk tersedia milik pengguna lain |
+| DELETE | `/api/accounts/wishlist/<item_id>/` | Soft delete item sendiri; 204 |
+| POST | `/api/accounts/wishlist/<item_id>/restore/` | Memulihkan item sendiri untuk undo |
+| POST | `/api/accounts/verify/resend/` | Mengirim email; cooldown 60 detik |
+| POST | `/api/accounts/password/change/` | `old_password`, `new_password1`, `new_password2`; masuk ulang setelah berhasil |
+| POST | `/api/accounts/password/reset/` | `email`; tautan email membuka form reset web |
+
+Token disimpan di memori selama aplikasi berjalan; menutup aplikasi memerlukan login ulang. Password tidak disimpan. DRF menggunakan satu token per akun: logout mencabut token mobile akun tersebut pada seluruh perangkat, sedangkan sesi browser web tetap terpisah. Perubahan password dari mobile maupun web mencabut token mobile lama. Halaman web tetap menggunakan session dan proteksi CSRF.
+
+### Backend dan konfigurasi
+
+Backend pendamping sudah digabung melalui [Gaia PR #36](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/36) dan [deploy PWS berhasil](https://github.com/Gaia-sustainable-curated-thrift/Gaia/actions/runs/44764616682) pada 20 November 2026. Endpoint User publik sudah merespons JSON; `/me/` dan `/wishlist/` menolak guest dengan 401, pemeriksaan token dummy mengembalikan 401 Invalid token (tabel token tersedia), dan katalog Product tetap merespons 200.
+
+Untuk deployment baru, jalankan `python manage.py migrate` agar tabel `authtoken` bawaan DRF tersedia. Push branch fitur tidak otomatis deploy; workflow web melakukan deploy PWS dari `main`.
+
+Default User: `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/accounts/`.
+Default Product tetap `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/products/`.
+Kedua konfigurasi menggunakan URL lengkap dengan trailing slash:
+
+```bash
+flutter run --dart-define=GAIA_USER_API_BASE_URL=http://10.0.2.2:8000/api/accounts/ --dart-define=GAIA_API_BASE_URL=http://10.0.2.2:8000/api/products/
+```
+
+Untuk perangkat fisik gunakan alamat server yang dapat dijangkau perangkat. Android release memiliki permission INTERNET; URL HTTPS publik adalah default. HTTP lokal hanya untuk pengembangan, dan dapat memerlukan konfigurasi cleartext khusus debug di perangkat.
+
+### Verifikasi
+
+```bash
+flutter analyze
+flutter test --concurrency=1
+# Backend lokal terisolasi harus sudah berjalan dan sudah migrate.
+# Gunakan EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend untuk smoke test.
+dart run tool/user_api_smoke.dart http://127.0.0.1:8897/api/accounts/
+```
+
+Smoke test membuat akun sementara, menjalankan HTTP nyata dari Dart ke Django, memeriksa unggah foto, profil, wishlist, serta pencabutan token setelah logout, lalu menghapus akun sementara. Hanya host localhost/127.0.0.1 diizinkan oleh script.
+
+Halaman/navigasi dan API User sudah terhubung; backend produksi sudah dideploy. Verifikasi registrasi/login/profil dilakukan menggunakan HTTP nyata terhadap database lokal terisolasi; pemeriksaan produksi dilakukan secara read-only tanpa mengubah akun pengguna. Pengiriman email ke inbox produksi belum diuji dan bergantung pada konfigurasi SMTP. Poin Aturan Umum nomor 6 tetap perlu dicocokkan dengan dokumen tugas lengkap.
+
+## Modul Review & Rating
+
+Penanggung jawab: **Keisha Janice Maulina Napitupulu (2506551232)**.
+Modul ini digunakan untuk melihat dan memberikan review kepada seller.
+Ada dua pilihan tampilan, yaitu Semua review dan Review saya. Setelah login,
+buyer bisa memilih pesanan selesai untuk menulis review, lalu mengedit atau
+menghapus review sendiri. Formnya berisi rating 1-5, judul, dan komentar.
+
+Flutter menggunakan token dari `UserSession` yang sama dengan modul akun.
+`ReviewApi` mengirim request secara asinkron. Respons JSON diubah menjadi model
+`Review` dan `ReviewOrder`, lalu ditampilkan oleh widget. `FutureBuilder`
+menangani loading, error, dan data, sedangkan `setState` memperbarui tampilan
+setelah tambah, edit, atau hapus review. Backend menentukan reviewer dari akun
+yang login dan seller dari pesanan. Data review di Flutter dan website
+tersimpan di database Django yang sama.
+
+### Integrasi dengan PWS
+
+Backend sudah di-merge lewat [Gaia PR #40](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/40)
+dan berhasil di-deploy ke PWS. Endpointnya bisa dibuka di
+[API Review PWS](https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/reviews/).
+Kode Flutter juga sudah di-merge lewat [GAIA Mobile PR #10](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile/pull/10).
+
+Pada 6 Desember 2026, saya mencoba tambah, lihat, edit, dan hapus review lewat
+Flutter Web, baik dengan backend lokal maupun PWS. Review yang ditambah dan
+diedit di Flutter muncul di website setelah halaman dimuat ulang. Saat review
+dihapus dari Flutter, review tersebut juga hilang dari website. Pilihan pesanan
+selesai berhasil dimuat setelah login. Untuk pengujian ini, status pesanan uji
+diubah menjadi Completed melalui admin.
+
+### Endpoint utama Review
+
+Seluruh path menggunakan awalan `/api/reviews/`. Operasi tulis dan data pribadi
+memerlukan header `Authorization: Token <token>` dari modul User.
+
+| Metode | Path | Fungsi |
+| --- | --- | --- |
+| GET | `/api/reviews/?page=1` | Membaca review dan rating publik dengan pagination. |
+| GET | `/api/reviews/mine/?page=1` | Membaca review yang ditulis akun login. |
+| GET | `/api/reviews/eligible-orders/?page=1` | Memilih pesanan selesai milik buyer yang belum direview. |
+| POST | `/api/reviews/` | Menambah review dengan `order`, `rating`, `title`, dan `comment`. |
+| PATCH, DELETE | `/api/reviews/<id>/` | Mengedit atau menghapus review sendiri. |
+
+### Pengujian dan cara menjalankan
+
+Hasil pengujian: 108 tes modul `reviews` di backend dan 30 tes Flutter lulus.
+`flutter analyze --no-pub` tidak menemukan masalah. Tes backend dan browser di
+GitHub Actions pada PR #40 juga berhasil. Tes Flutter mencakup validasi form,
+error API, tombol edit/hapus sesuai akun, logout saat request berjalan, dan
+tampilan form pada lebar 320 px saat keyboard muncul. Saya juga mencoba
+menyimpan form kosong untuk memastikan pesan validasinya muncul. Tes tambahan
+mencakup pesanan yang baru selesai setelah hasil kosong, retry pemuatan pesanan
+berikutnya, dan kembali ke halaman pertama ketika halaman review tidak tersedia.
+
+Pengujian manual dilakukan lewat Flutter Web. APK release juga sudah berhasil
+dibangun dan dijalankan di emulator Android. 
+
+Tema aplikasi dan halaman Review memakai warna, font, dan logo dari website
+GAIA. Pengaturannya ada di
+`lib/theme/gaia_theme.dart`.
+
+Penjelasan alur kode dan langkah demo ada di
+[panduan modul Review](docs/review-rating.md).
+
+```bash
+flutter test --no-pub --concurrency=1
+flutter analyze --no-pub
+
+# Preview Flutter Web memakai API PWS bawaan, dari folder gaia-mobile.
+flutter run -d web-server --no-pub --web-hostname=127.0.0.1 --web-port=5173
+```
+
+Untuk menguji backend lokal pada port 8001 melalui browser, gunakan base URL
+Review `http://127.0.0.1:8001/api/reviews/` dan User
+`http://127.0.0.1:8001/api/accounts/` melalui `--dart-define` masing-masing
+`GAIA_REVIEW_API_BASE_URL` dan `GAIA_USER_API_BASE_URL`. Pada emulator Android,
+alamat komputer host menggunakan `10.0.2.2` dengan port backend yang sama.
+Akun dan pesanan database lokal terpisah dari PWS.
+
+**Penggunaan AI pada modul Review:** ChatGPT digunakan untuk membantu penulisan
+dan penyederhanaan kode, tes otomatis, serta dokumentasi. Saya menguji alur review
+secara manual di lingkungan lokal dan PWS.
 
 ## Alur integrasi data
 

@@ -1,0 +1,30 @@
+class WishlistItem {
+  WishlistItem.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as int,
+      title = json['title'] as String,
+      price = json['price'] as int,
+      condition = json['condition'] as String,
+      imageUrl = json['image_url'] as String?;
+
+  final int id;
+  final String title;
+  final int price;
+  final String condition;
+  final String? imageUrl;
+
+  String get formattedPrice =>
+      'Rp${price.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (match) => '${match[1]}.')}';
+}
+
+class WishlistResult {
+  WishlistResult.fromJson(Map<String, dynamic> json)
+    : items = (json['results'] as List)
+          .map((item) => WishlistItem.fromJson(item as Map<String, dynamic>))
+          .toList(growable: false),
+      hasPrevious = json['previous'] != null,
+      hasNext = json['next'] != null;
+
+  final List<WishlistItem> items;
+  final bool hasPrevious;
+  final bool hasNext;
+}
