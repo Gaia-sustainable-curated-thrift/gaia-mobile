@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../design_system/gaia_design.dart';
 import '../../services/user_session.dart';
 import '../../theme/gaia_theme.dart';
+import 'account_forms.dart';
 
 class AccountHeading extends StatelessWidget {
   const AccountHeading(this.title, {super.key});
@@ -67,13 +68,13 @@ class UserPage extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             children: [
               if (requiresLogin && !signedIn) ...[
-                const Text(
-                  'Sesi berakhir. Masuk melalui tab Akun untuk melanjutkan.',
-                ),
+                const Text('Sesi berakhir. Masuk lagi untuk melanjutkan.'),
                 TextButton(
-                  onPressed: () =>
-                      Navigator.of(context).popUntil((route) => route.isFirst),
-                  child: const Text('Kembali ke Akun'),
+                  onPressed: () => openUserPage(
+                    context,
+                    const LoginPage(returnToPrevious: true),
+                  ),
+                  child: const Text('Masuk lagi'),
                 ),
               ] else
                 ...children,

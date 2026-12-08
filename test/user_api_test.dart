@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:gaia_mobile/models/user_profile.dart';
@@ -20,6 +21,9 @@ void main() {
           if (request.method == 'DELETE') {
             expect(request.url.path, '/api/accounts/wishlist/19/');
             return http.Response('', 204);
+          }
+          if (request.url.path.endsWith('/wishlist/products/2/')) {
+            return http.Response('', 405);
           }
           pages.add(page);
           return http.Response(
@@ -41,10 +45,67 @@ void main() {
         }),
       )..token = 'test-token';
       addTearDown(api.close);
-      final favorite = await api.findFavorite('vintage-jacket');
+      final favorite = await api.findFavorite(2, 'vintage-jacket');
       expect(favorite?.id, 19);
       expect(pages, ['1', '2']);
       await api.removeFavorite(favorite!.id);
+    },
+  );
+
+  test(
+    'favorite lookup uses one request when the product endpoint exists',
+    () async {
+      var requests = 0;
+      final api = UserApi(
+        client: MockClient((request) async {
+          expect(request.url.path, '/api/accounts/wishlist/products/15/');
+          requests++;
+          return http.Response('{"item":null}', 200);
+        }),
+      )..token = 'token';
+      addTearDown(api.close);
+      expect(await api.findFavorite(15, 'unused'), isNull);
+      expect(requests, 1);
+    },
+  );
+
+  test(
+    'stored session restores across launches and logout clears it',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      const storage = FlutterSecureStorage();
+      final session = UserSession(
+        storage: storage,
+        api: UserApi(
+          client: MockClient((request) async {
+            expect(request.url.path, '/api/accounts/login/');
+            return http.Response(
+              '{"token":"persisted","user":{"username":"buyer"}}',
+              200,
+            );
+          }),
+        ),
+      );
+      addTearDown(session.dispose);
+      await session.authenticate('login', {});
+      final reopened = UserSession(
+        storage: storage,
+        api: UserApi(
+          client: MockClient((request) async {
+            expect(request.headers['Authorization'], 'Token persisted');
+            if (request.url.path.endsWith('/logout/')) {
+              return http.Response('', 204);
+            }
+            expect(request.url.path, '/api/accounts/me/');
+            return http.Response('{"username":"buyer"}', 200);
+          }),
+        ),
+      );
+      addTearDown(reopened.dispose);
+      await reopened.restore();
+      expect(reopened.user?.text('username'), 'buyer');
+      await reopened.logout();
+      expect(await storage.read(key: reopened.api.sessionStorageKey), isNull);
     },
   );
 

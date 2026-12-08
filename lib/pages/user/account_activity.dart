@@ -4,7 +4,10 @@ import '../../models/product.dart';
 import '../../models/product_labels.dart';
 import '../../services/product_api.dart';
 import '../../services/user_session.dart';
+import '../../theme/gaia_theme.dart';
+import '../../design_system/gaia_design.dart';
 import '../product_page.dart';
+import '../product_listing_page.dart';
 import '../transaction_page.dart';
 import 'user_page.dart';
 
@@ -26,7 +29,15 @@ class MyListingsPage extends StatefulWidget {
   State<MyListingsPage> createState() => _MyListingsPageState();
 }
 
-typedef _Listings = ({List<Product> items, bool hasNext, bool hasPrevious});
+typedef _Listings = ({
+  List<Product> items,
+  bool hasNext,
+  bool hasPrevious,
+  Map<String, int> totals,
+});
+
+String _listingPrice(int price) =>
+    'Rp${price.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (match) => '${match[1]}.')}';
 
 class _MyListingsPageState extends State<MyListingsPage> {
   late final _api = widget.api ?? ProductApi();
@@ -73,98 +84,182 @@ class _MyListingsPageState extends State<MyListingsPage> {
     if (mounted && changed == true) _load(page: 1);
   }
 
+  Future<void> _sell() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ProductListingPage(api: _api)),
+    );
+    if (mounted) _load(filter: '', page: 1);
+  }
+
   @override
   Widget build(BuildContext context) => UserPage(
     title: 'Produk saya',
     requiresLogin: true,
     children: [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final item in _filters.entries)
-            ChoiceChip(
-              label: Text(item.value),
-              selected: _filter == item.key,
-              onSelected: (selected) {
-                if (selected && _filter != item.key) {
-                  _load(page: 1, filter: item.key);
-                }
-              },
-            ),
-        ],
-      ),
-      const SizedBox(height: 16),
       FutureBuilder<_Listings>(
         future: _listings,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return AccountPanel(
-              children: [
-                Text(snapshot.error.toString()),
-                TextButton(
-                  onPressed: () => _load(),
-                  child: const Text('Coba lagi'),
-                ),
-              ],
-            );
-          }
-          final listings = snapshot.data;
-          if (listings == null || listings.items.isEmpty) {
-            return AccountPanel(
-              title: 'Belum ada produk',
-              children: [
-                if (_filter == 'sold')
-                  const Text('Produk yang terjual akan tampil di sini.'),
-              ],
-            );
-          }
+          final totals = snapshot.data?.totals ?? const {};
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AccountPanel(
+              FilledButton.icon(
+                onPressed: _sell,
+                icon: const Icon(Icons.add),
+                label: const Text('Jual produk'),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  for (final product in listings.items)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.checkroom_outlined),
-                      title: Text(product.title),
-                      subtitle: Text(
-                        product.status == 'sold' ? 'Terjual' : 'Tersedia',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _open(product),
+                  for (final item in _filters.entries)
+                    ChoiceChip(
+                      label: Text(switch (totals[item.key.isEmpty
+                          ? 'all'
+                          : item.key]) {
+                        final int count => '${item.value} ($count)',
+                        _ => item.value,
+                      }),
+                      selected: _filter == item.key,
+                      onSelected: (selected) {
+                        if (selected && _filter != item.key) {
+                          _load(page: 1, filter: item.key);
+                        }
+                      },
                     ),
                 ],
               ),
-              if (listings.hasPrevious || listings.hasNext)
-                Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    TextButton(
-                      onPressed: listings.hasPrevious
-                          ? () => _load(page: _page - 1)
-                          : null,
-                      child: const Text('Sebelumnya'),
-                    ),
-                    Text('Halaman $_page'),
-                    TextButton(
-                      onPressed: listings.hasNext
-                          ? () => _load(page: _page + 1)
-                          : null,
-                      child: const Text('Berikutnya'),
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 16),
+              _listingContent(snapshot),
             ],
           );
         },
       ),
     ],
   );
+
+  Widget _listingContent(AsyncSnapshot<_Listings> snapshot) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (snapshot.hasError) {
+      return AccountPanel(
+        children: [
+          Text(snapshot.error.toString()),
+          TextButton(onPressed: () => _load(), child: const Text('Coba lagi')),
+        ],
+      );
+    }
+    final listings = snapshot.data;
+    if (listings == null || listings.items.isEmpty) {
+      return AccountPanel(
+        title: switch (_filter) {
+          'sold' => 'Belum ada produk terjual',
+          'available' => 'Belum ada produk tersedia',
+          _ => 'Belum ada produk',
+        },
+        children: [
+          if (_filter.isNotEmpty && (listings?.totals['all'] ?? 0) > 0)
+            TextButton(
+              onPressed: () => _load(filter: '', page: 1),
+              child: const Text('Lihat semua produk'),
+            ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final product in listings.items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _open(product),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      _ListingPhoto(product.imageUrl),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              product.status == 'sold' ? 'Terjual' : 'Tersedia',
+                              style: const TextStyle(
+                                color: GaiaTheme.oliveDark,
+                              ),
+                            ),
+                            Text(
+                              product.title,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            Text(conditionLabel(product.condition)),
+                            Text(_listingPrice(product.price)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (listings.hasPrevious || listings.hasNext)
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TextButton(
+                onPressed: listings.hasPrevious
+                    ? () => _load(page: _page - 1)
+                    : null,
+                child: const Text('Sebelumnya'),
+              ),
+              Text('Halaman $_page'),
+              TextButton(
+                onPressed: listings.hasNext
+                    ? () => _load(page: _page + 1)
+                    : null,
+                child: const Text('Berikutnya'),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _ListingPhoto extends StatelessWidget {
+  const _ListingPhoto(this.url);
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    const placeholder = ColoredBox(
+      color: GaiaColors.greenLight,
+      child: Center(child: Icon(Icons.checkroom_outlined)),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox.square(
+        dimension: 70,
+        child: url?.isNotEmpty == true
+            ? Image.network(
+                url!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => placeholder,
+              )
+            : placeholder,
+      ),
+    );
+  }
 }
 
 class _SoldListingPage extends StatelessWidget {
@@ -174,10 +269,6 @@ class _SoldListingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = product.imageUrl;
-    final price = product.price.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+$)'),
-      (match) => '${match[1]}.',
-    );
     return UserPage(
       title: 'Produk terjual',
       requiresLogin: true,
@@ -200,7 +291,7 @@ class _SoldListingPage extends StatelessWidget {
               const SizedBox(height: 14),
             ],
             AccountHeading(product.title),
-            Text('Rp$price'),
+            Text(_listingPrice(product.price)),
             Text(conditionLabel(product.condition)),
             if (product.description.trim().isNotEmpty) ...[
               const Divider(height: 24),

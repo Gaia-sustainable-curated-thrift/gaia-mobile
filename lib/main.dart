@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'pages/product_home_page.dart';
 import 'pages/chat_page.dart';
@@ -23,11 +25,27 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  final UserSession _session = UserSession();
+  final UserSession _session = UserSession(
+    storage: switch (defaultTargetPlatform) {
+      TargetPlatform.android ||
+      TargetPlatform.iOS when !kIsWeb => const FlutterSecureStorage(
+        iOptions: IOSOptions(
+          accessibility: KeychainAccessibility.first_unlock_this_device,
+        ),
+      ),
+      _ => null,
+    },
+  );
   late final BagService _bag = BagService(_session);
   final _navigatorKey = GlobalKey<NavigatorState>();
   final ValueNotifier<int> _selected = ValueNotifier(0);
   final _listingKey = GlobalKey<ProductListingPageState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _session.restore();
+  }
 
   @override
   void dispose() {

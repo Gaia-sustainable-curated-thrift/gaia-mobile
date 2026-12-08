@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/user_session.dart';
+import 'account_email.dart';
 import '../../services/user_api.dart';
 import '../../services/gaia_google_sign_in.dart';
 import 'user_page.dart';
@@ -33,7 +34,8 @@ class EditProfilePage extends StatelessWidget {
 class ResetPasswordPage extends StatelessWidget {
   const ResetPasswordPage({super.key});
   @override
-  Widget build(BuildContext context) => const _AccountForm(_Mode.reset);
+  Widget build(BuildContext context) =>
+      const AccountEmailPage(resetPassword: true);
 }
 
 class ChangePasswordPage extends StatelessWidget {
@@ -48,7 +50,7 @@ class DeleteAccountPage extends StatelessWidget {
   Widget build(BuildContext context) => const _AccountForm(_Mode.delete);
 }
 
-enum _Mode { login, register, edit, reset, password, delete }
+enum _Mode { login, register, edit, password, delete }
 
 typedef _Field = ({String key, String label, bool secret});
 _Field _field(String key, String label, {bool secret = false}) =>
@@ -119,7 +121,6 @@ class _AccountFormState extends State<_AccountForm> {
     _Mode.login => 'Masuk',
     _Mode.register => 'Buat akun',
     _Mode.edit => 'Edit profil',
-    _Mode.reset => 'Reset password',
     _Mode.password => 'Ganti password',
     _Mode.delete => 'Hapus akun',
   };
@@ -127,7 +128,6 @@ class _AccountFormState extends State<_AccountForm> {
   String get _submitLabel => switch (widget.mode) {
     _Mode.register => 'Daftar',
     _Mode.edit => 'Simpan perubahan',
-    _Mode.reset => 'Kirim tautan reset',
     _ => _title,
   };
 
@@ -153,7 +153,6 @@ class _AccountFormState extends State<_AccountForm> {
         _field('city', 'Kota'),
         _field('country', 'Negara'),
       ],
-      _Mode.reset => [_field('email', 'Email')],
       _Mode.password => [
         _field('old_password', 'Password saat ini', secret: true),
         _field('new_password1', 'Password baru', secret: true),
@@ -255,10 +254,15 @@ class _AccountFormState extends State<_AccountForm> {
     setState(() {
       _busy = true;
       _error = null;
+      _message = null;
     });
     try {
       final token = await GaiaGoogleSignIn.idToken(session.api);
-      if (!mounted || token == null) return;
+      if (!mounted) return;
+      if (token == null) {
+        setState(() => _message = 'Login Google belum selesai. Coba lagi.');
+        return;
+      }
       await session.authenticate('google', {'id_token': token});
       if (mounted) _finishSignIn();
     } catch (error) {
@@ -301,6 +305,7 @@ class _AccountFormState extends State<_AccountForm> {
     }
     final session = UserScope.of(context);
     final values = <String, dynamic>{
+      if (widget.mode == _Mode.register) 'verification_delivery': 'code',
       for (final field in _visibleFields(session.user?.hasPassword != false))
         if (!(widget.mode == _Mode.edit && field.key == 'email'))
           field.key: field.secret
@@ -342,14 +347,6 @@ class _AccountFormState extends State<_AccountForm> {
             const SnackBar(content: Text('Perubahan profil disimpan.')),
           );
           Navigator.of(context).pop();
-        case _Mode.reset:
-          final response = await session.api.request(
-            'POST',
-            'password/reset/',
-            values,
-          );
-          if (!mounted) return;
-          setState(() => _message = response['detail'] as String);
         case _Mode.password:
           await session.api.request('POST', 'password/change/', values);
           session.clear();
@@ -418,12 +415,6 @@ class _AccountFormState extends State<_AccountForm> {
           children: [
             if ([_Mode.login, _Mode.register, _Mode.edit].contains(widget.mode))
               const SizedBox(height: 16),
-            if (widget.mode == _Mode.reset) ...[
-              const Text(
-                'Tautan pemulihan dikirim ke email akun. Buka tautan tersebut untuk memilih password baru.',
-              ),
-              const SizedBox(height: 20),
-            ],
             if (widget.mode == _Mode.edit) ...[
               DecoratedBox(
                 decoration: BoxDecoration(

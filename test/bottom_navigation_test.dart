@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gaia_mobile/design_system/gaia_design.dart';
 import 'package:gaia_mobile/main.dart';
@@ -27,6 +28,7 @@ void main() {
   testWidgets(
     'app allows content behind floating navigation with scroll clearance',
     (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
       await tester.pumpWidget(const MyApp());
       await tester.pump();
       expect(find.byType(ProductHomePage), findsOneWidget);
