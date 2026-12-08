@@ -7,9 +7,11 @@ import '../../services/user_session.dart';
 import 'user_page.dart';
 
 class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.returnToPrevious = false});
+  final bool returnToPrevious;
   @override
-  Widget build(BuildContext context) => const _AccountForm(_Mode.login);
+  Widget build(BuildContext context) =>
+      _AccountForm(_Mode.login, returnToPrevious: returnToPrevious);
 }
 
 class RegisterPage extends StatelessWidget {
@@ -49,8 +51,9 @@ _Field _field(String key, String label, {bool secret = false}) =>
     (key: key, label: label, secret: secret);
 
 class _AccountForm extends StatefulWidget {
-  const _AccountForm(this.mode);
+  const _AccountForm(this.mode, {this.returnToPrevious = false});
   final _Mode mode;
+  final bool returnToPrevious;
   @override
   State<_AccountForm> createState() => _AccountFormState();
 }
@@ -231,7 +234,11 @@ class _AccountFormState extends State<_AccountForm> {
             values,
           );
           if (!mounted) return;
-          Navigator.of(context).popUntil((route) => route.isFirst);
+          if (widget.returnToPrevious) {
+            Navigator.of(context).pop();
+          } else {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          }
           if (warning != null) {
             ScaffoldMessenger.of(context)
                 .showSnackBar(SnackBar(content: Text(warning)));

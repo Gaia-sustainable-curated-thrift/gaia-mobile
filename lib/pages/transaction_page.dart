@@ -5,9 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/transaction.dart';
 import '../services/transaction_api.dart';
 import '../services/user_session.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-
+import '../design_system/gaia_design.dart';
 import 'package:flutter/services.dart';
 
 class TransactionPage extends StatefulWidget {
@@ -266,7 +264,12 @@ class _TransactionPageState extends State<TransactionPage> {
     return RefreshIndicator(
       onRefresh: () => _loadTransactions(_loadedToken),
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          112 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         itemCount: transactions.length,
         itemBuilder: (context, index) {
           final transaction = transactions[index];
@@ -474,6 +477,7 @@ class _TransactionPageState extends State<TransactionPage> {
             ),
           ),
         ),
+        const GaiaBottomScrollSpace(),
       ],
     );
   }

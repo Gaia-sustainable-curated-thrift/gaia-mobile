@@ -5,6 +5,8 @@ import '../services/user_session.dart';
 import 'user/account_forms.dart';
 import 'user/account_sections.dart';
 import 'user/user_page.dart';
+import 'transaction_page.dart';
+import 'review_page.dart';
 
 class AccountPage extends StatelessWidget {
   const AccountPage({super.key});
@@ -68,6 +70,35 @@ class AccountPage extends StatelessWidget {
               ],
             ),
           ),
+        const SizedBox(height: 16),
+        ListTile(
+          leading: const Icon(Icons.receipt_long_outlined),
+          title: const Text('Transaksi'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(
+                appBar: _ModuleAppBar(title: 'Transaksi GAIA'),
+                body: TransactionPage(),
+              ),
+            ),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.star_outline),
+          title: const Text('Review & Rating'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(
+                appBar: _ModuleAppBar(title: 'Review & Rating GAIA'),
+                body: ReviewPage(),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -87,4 +118,13 @@ class AccountPage extends StatelessWidget {
       onTap: () => openUserPage(context, page),
     );
   }
+}
+
+class _ModuleAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _ModuleAppBar({required this.title});
+  final String title;
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  @override
+  Widget build(BuildContext context) => AppBar(title: Text(title));
 }

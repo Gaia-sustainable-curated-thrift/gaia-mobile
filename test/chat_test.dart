@@ -247,7 +247,11 @@ void main() {
         ),
       ),
     );
-    await tester.scrollUntilVisible(find.text('Chat Seller'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Chat Seller'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Chat Seller'));
     await tester.pump();
     expect(find.text('Masuk melalui tab Akun untuk memulai chat.'), findsOneWidget);
