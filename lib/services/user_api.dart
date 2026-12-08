@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/product.dart';
 import '../models/wishlist_item.dart';
 
 class UserApiException implements Exception {
@@ -35,6 +36,28 @@ class UserApi {
 
   Future<WishlistResult> fetchWishlist(int page) async =>
       WishlistResult.fromJson(await request('GET', 'wishlist/?page=$page'));
+
+  Future<({List<Product> items, bool hasNext, bool hasPrevious})>
+  fetchMyProducts(int page, String status) async {
+    final query = Uri(
+      queryParameters: {
+        'page': '$page',
+        if (status.isNotEmpty) 'status': status,
+      },
+    ).query;
+    final data = await request('GET', 'products/?$query');
+    final rows = data['results'];
+    if (rows is! List) {
+      throw const UserApiException('Format daftar produk tidak sesuai.');
+    }
+    return (
+      items: [
+        for (final row in rows) Product.fromJson(row as Map<String, dynamic>),
+      ],
+      hasNext: data['next'] != null,
+      hasPrevious: data['previous'] != null,
+    );
+  }
 
   Future<WishlistItem?> findFavorite(String productKey) async {
     final requestToken = token;

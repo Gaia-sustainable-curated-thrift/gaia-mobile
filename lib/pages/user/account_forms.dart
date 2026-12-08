@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../services/user_session.dart';
 import '../../services/user_api.dart';
+import '../../services/gaia_google_sign_in.dart';
 import 'user_page.dart';
 
 class LoginPage extends StatelessWidget {
@@ -160,6 +161,7 @@ class _AccountFormState extends State<_AccountForm> {
       ],
       _Mode.delete => [
         _field('password', 'Password saat ini', secret: true),
+        _field('code', 'Kode email'),
         _field('confirmation', 'Ketik DELETE'),
       ],
     };
@@ -207,6 +209,9 @@ class _AccountFormState extends State<_AccountForm> {
     if (field.key == 'confirmation' && value != 'DELETE') {
       return 'Ketik DELETE persis.';
     }
+    if (field.key == 'code' && !RegExp(r'^[0-9]{6}$').hasMatch(value.trim())) {
+      return 'Masukkan 6 digit kode dari email.';
+    }
     return null;
   }
 
@@ -215,12 +220,78 @@ class _AccountFormState extends State<_AccountForm> {
     'email' when widget.mode != _Mode.edit => [AutofillHints.email],
     'full_name' when widget.mode == _Mode.register => [AutofillHints.name],
     'password' when widget.mode == _Mode.login => [AutofillHints.password],
+    'code' => [AutofillHints.oneTimeCode],
     'password1' ||
     'password2' ||
     'new_password1' ||
     'new_password2' => [AutofillHints.newPassword],
     _ => null,
   };
+
+  Iterable<_Field> _visibleFields(bool hasPassword) => _fields.where(
+    (field) =>
+        widget.mode != _Mode.delete ||
+        (hasPassword ? field.key != 'code' : field.key != 'password'),
+  );
+
+  void _finishSignIn([String? warning]) {
+    if (warning != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(warning)));
+    }
+    final navigator = Navigator.of(context);
+    if (!widget.returnToPrevious) {
+      navigator.popUntil((route) => route.isFirst);
+    } else if (widget.mode == _Mode.register) {
+      navigator.pop(true);
+    } else {
+      navigator.pop();
+    }
+  }
+
+  Future<void> _googleSignIn() async {
+    if (_busy) return;
+    final session = UserScope.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final token = await GaiaGoogleSignIn.idToken(session.api);
+      if (!mounted || token == null) return;
+      await session.authenticate('google', {'id_token': token});
+      if (mounted) _finishSignIn();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendDeletionCode() async {
+    if (_busy) return;
+    final session = UserScope.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+      _message = null;
+      _fieldErrors.remove('code');
+    });
+    try {
+      final result = await session.api.request('POST', 'me/deletion-code/');
+      if (mounted) {
+        setState(
+          () => _message =
+              result['detail'] as String? ??
+              'Cek email untuk kode penghapusan.',
+        );
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _submit() async {
     if (_busy || !_form.currentState!.validate()) return;
@@ -230,7 +301,7 @@ class _AccountFormState extends State<_AccountForm> {
     }
     final session = UserScope.of(context);
     final values = <String, dynamic>{
-      for (final field in _fields)
+      for (final field in _visibleFields(session.user?.hasPassword != false))
         if (!(widget.mode == _Mode.edit && field.key == 'email'))
           field.key: field.secret
               ? _controllers[field.key]!.text
@@ -253,19 +324,7 @@ class _AccountFormState extends State<_AccountForm> {
           );
           if (!mounted) return;
           TextInput.finishAutofillContext();
-          if (widget.returnToPrevious) {
-            if (widget.mode == _Mode.register) {
-              Navigator.of(context).pop(true);
-            } else {
-              Navigator.of(context).pop();
-            }
-          } else {
-            Navigator.of(context).popUntil((route) => route.isFirst);
-          }
-          if (warning != null) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(warning)));
-          }
+          _finishSignIn(warning);
         case _Mode.edit:
           final bytes = _avatarBytes;
           await session.saveProfile(
@@ -338,6 +397,9 @@ class _AccountFormState extends State<_AccountForm> {
 
   @override
   Widget build(BuildContext context) {
+    final user = UserScope.of(context).user;
+    final needsDeletionCode =
+        widget.mode == _Mode.delete && user?.hasPassword == false;
     return UserPage(
       title: _title,
       requiresLogin: [
@@ -418,6 +480,21 @@ class _AccountFormState extends State<_AccountForm> {
               ),
               const SizedBox(height: 20),
             ],
+            if (needsDeletionCode) ...[
+              Text(
+                user!.emailVerified
+                    ? 'Kode hapus akun akan dikirim ke ${user.text('email')}.'
+                    : 'Verifikasi email di pengaturan sebelum menghapus akun.',
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: !_busy && user.emailVerified
+                    ? _sendDeletionCode
+                    : null,
+                child: const Text('Kirim kode ke email'),
+              ),
+              const SizedBox(height: 16),
+            ],
             AutofillGroup(
               onDisposeAction: AutofillContextAction.cancel,
               child: Form(
@@ -425,7 +502,9 @@ class _AccountFormState extends State<_AccountForm> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final field in _fields)
+                    for (final field in _visibleFields(
+                      user?.hasPassword != false,
+                    ))
                       AccountField(
                         field.label,
                         controller: _controllers[field.key],
@@ -447,6 +526,8 @@ class _AccountFormState extends State<_AccountForm> {
                                 field.key == 'email'),
                         keyboardType: field.key == 'email'
                             ? TextInputType.emailAddress
+                            : field.key == 'code'
+                            ? TextInputType.number
                             : field.key == 'phone'
                             ? TextInputType.phone
                             : null,
@@ -480,7 +561,12 @@ class _AccountFormState extends State<_AccountForm> {
                         child: Text(_message!),
                       ),
                     FilledButton(
-                      onPressed: _busy || _picking ? null : _submit,
+                      onPressed:
+                          _busy ||
+                              _picking ||
+                              (needsDeletionCode && !user!.emailVerified)
+                          ? null
+                          : _submit,
                       child: Text(_busy ? 'Memproses...' : _submitLabel),
                     ),
                   ],
@@ -488,12 +574,13 @@ class _AccountFormState extends State<_AccountForm> {
               ),
             ),
             if (widget.mode == _Mode.login) ...[
-              const SizedBox(height: 12),
-              GaiaWebButton(
-                enabled: !_busy,
-                path: '/accounts/google/login/',
-                label: 'Buka login Google di web',
-              ),
+              if (GaiaGoogleSignIn.supported) ...[
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: _busy ? null : _googleSignIn,
+                  child: const Text('Masuk dengan Google'),
+                ),
+              ],
               TextButton(
                 onPressed: _busy
                     ? null

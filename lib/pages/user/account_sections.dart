@@ -586,23 +586,16 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             const SizedBox(height: 8),
             const Text('Akun dan data terkait akan dihapus permanen.'),
             const SizedBox(height: 14),
-            if (user?.hasPassword == true)
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: GaiaTheme.wine,
-                  side: const BorderSide(color: GaiaTheme.wine),
-                ),
-                onPressed: _busy
-                    ? null
-                    : () => openUserPage(context, const DeleteAccountPage()),
-                child: const Text('Hapus akun'),
-              )
-            else
-              GaiaWebButton(
-                enabled: !_busy,
-                path: '/accounts/delete/',
-                label: 'Lanjutkan di web',
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: GaiaTheme.wine,
+                side: const BorderSide(color: GaiaTheme.wine),
               ),
+              onPressed: _busy
+                  ? null
+                  : () => openUserPage(context, const DeleteAccountPage()),
+              child: const Text('Hapus akun'),
+            ),
           ],
         ),
       ],
