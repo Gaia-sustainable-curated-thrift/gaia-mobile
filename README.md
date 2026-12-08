@@ -47,7 +47,7 @@ Fitur terhubung:
 - Ganti password, meminta reset melalui email, logout dengan konfirmasi, serta hapus akun di aplikasi. Akun dengan password menggunakannya untuk konfirmasi. Akun Google tanpa password memasukkan kode dari email terverifikasi. Kedua cara tetap memerlukan frasa `DELETE` dan persetujuan. Backend menolak penghapusan saat ada pesanan aktif.
 - Error jaringan, validasi backend, loading, dan sesi dicabut ditampilkan pada UI. Halaman privat memerlukan login.
 
-Tombol Google di Android memakai pemilih akun Google. Flutter mengirim ID token ke Django untuk memperoleh sesi Gaia. Ketiga fitur baru memakai backend pendamping di branch `danar-modul-user-api`.
+Tombol Google di Android memakai pemilih akun Google. Flutter mengirim ID token ke Django untuk memperoleh sesi Gaia. Login Google, kode hapus akun, dan daftar produk sendiri memerlukan API dari [Gaia PR #45](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/45).
 
 ### Kontrak API User
 
@@ -75,7 +75,7 @@ Token disimpan di memori selama aplikasi berjalan; menutup aplikasi memerlukan l
 
 ### Backend dan konfigurasi
 
-Backend pendamping sudah digabung melalui [Gaia PR #36](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/36) dan [deploy PWS berhasil](https://github.com/Gaia-sustainable-curated-thrift/Gaia/actions/runs/44764616682) pada 20 November 2026. Endpoint User publik sudah merespons JSON; `/me/` dan `/wishlist/` menolak guest dengan 401, pemeriksaan token dummy mengembalikan 401 Invalid token (tabel token tersedia), dan katalog Product tetap merespons 200.
+API awal modul User sudah digabung melalui [Gaia PR #36](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/36) dan [deploy PWS berhasil](https://github.com/Gaia-sustainable-curated-thrift/Gaia/actions/runs/44764616682) pada 20 November 2026. Endpoint User publik sudah merespons JSON; `/me/` dan `/wishlist/` menolak guest dengan 401, pemeriksaan token dummy mengembalikan 401 Invalid token (tabel token tersedia), dan katalog Product tetap merespons 200.
 
 Untuk deployment baru, jalankan `python manage.py migrate` untuk tabel token DRF dan kode penghapusan akun. PWS menjalankan workflow deploy dari `main`. Pengiriman kode membutuhkan backend email produksi.
 
