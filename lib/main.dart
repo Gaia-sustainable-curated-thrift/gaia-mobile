@@ -8,6 +8,7 @@ import 'design_system/gaia_design.dart';
 import 'services/user_session.dart';
 import 'services/bag_service.dart';
 import 'pages/bag_actions.dart';
+import 'theme/gaia_theme.dart';
 
 void main() {
   runApp(const MyApp());
@@ -45,10 +46,7 @@ class _MyAppState extends State<MyApp> {
           title: 'GAIA Mobile',
           navigatorKey: _navigatorKey,
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
-            useMaterial3: true,
-          ),
+          theme: GaiaTheme.light,
           builder: (context, child) => Scaffold(
             backgroundColor: GaiaColors.greenLight,
             extendBody: true,

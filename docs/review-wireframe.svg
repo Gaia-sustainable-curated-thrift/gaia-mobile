@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="820" viewBox="0 0 900 820">
+  <style>text{font-family:Arial,sans-serif;fill:#183a2a;font-size:15px}.title{font-size:25px;font-weight:bold}.h{font-size:19px;font-weight:bold}.small{font-size:13px;fill:#52665a}.frame{fill:#fff;stroke:#c4d3c9;stroke-width:2}.card{fill:#f2f6f0;stroke:#d5dfd2}.button{fill:#267044}.white{fill:white;font-weight:bold}</style>
+  <rect width="900" height="820" fill="#f6f8f3"/>
+  <text x="40" y="45" class="title">GAIA · Review &amp; Rating sederhana</text>
+  <text x="40" y="72" class="small">Dua layar · CRUD melalui API Django · login memakai sesi bersama</text>
+  <g transform="translate(40 105)">
+    <rect width="380" height="650" rx="22" class="frame"/>
+    <path d="M22 0H358Q380 0 380 22V65H0V22Q0 0 22 0" class="button"/>
+    <text x="20" y="40" class="white">Review &amp; Rating GAIA</text>
+    <text x="20" y="104" class="h">Pengalaman belanja buyer</text>
+    <rect x="20" y="125" width="160" height="40" rx="20" class="button"/>
+    <text x="45" y="151" class="white">Semua review</text>
+    <rect x="195" y="125" width="165" height="40" rx="20" class="card"/>
+    <text x="230" y="151">Review saya</text>
+    <rect x="20" y="185" width="340" height="42" rx="12" class="button"/>
+    <text x="143" y="212" class="white">Tulis review</text>
+    <rect x="20" y="250" width="340" height="190" rx="12" class="card"/>
+    <text x="38" y="280" class="h">Toko Preloved</text>
+    <text x="38" y="307">Oleh Buyer / Anonymous</text>
+    <text x="38" y="340">★ 4/5</text>
+    <text x="38" y="369" class="h">Pengiriman rapi</text>
+    <text x="38" y="395">Komentar dari API Django.</text>
+    <text x="38" y="425" class="small">Edit · Hapus (khusus penulis)</text>
+    <text x="48" y="485">Sebelumnya · Halaman 1 · Berikutnya</text>
+    <text x="20" y="530" class="small">Loading / Error + Coba lagi / Data</text>
+    <text x="20" y="555" class="small">Hapus memerlukan konfirmasi.</text>
+    <path d="M0 585H380" stroke="#d5dfd2"/>
+    <text x="20" y="623" class="small">Produk · Transaksi · Chat · Akun · Review</text>
+  </g>
+  <g transform="translate(480 105)">
+    <rect width="380" height="650" rx="22" class="frame"/>
+    <path d="M22 0H358Q380 0 380 22V65H0V22Q0 0 22 0" class="button"/>
+    <text x="20" y="40" class="white">← Tulis / edit review</text>
+    <text x="20" y="105">Satu pesanan selesai, satu review.</text>
+    <rect x="20" y="135" width="340" height="50" rx="9" class="card"/>
+    <text x="35" y="166">Pesanan selesai ▾ (hanya saat tambah)</text>
+    <rect x="20" y="210" width="340" height="50" rx="9" class="card"/>
+    <text x="35" y="241">Rating 1 sampai 5 ▾</text>
+    <rect x="20" y="285" width="340" height="50" rx="9" class="card"/>
+    <text x="35" y="316">Judul review (wajib, maks. 100)</text>
+    <rect x="20" y="360" width="340" height="110" rx="9" class="card"/>
+    <text x="35" y="390">Komentar (wajib, maks. 2000)</text>
+    <rect x="20" y="495" width="340" height="45" rx="12" class="button"/>
+    <text x="135" y="524" class="white">Simpan review</text>
+    <text x="20" y="580" class="small">Validasi dan error tampil di form.</text>
+    <text x="20" y="605" class="small">ListView digulir saat keyboard terbuka.</text>
+  </g>
+  <text x="40" y="795" class="small">Rancangan struktur layar; detail visual mengikuti tema aplikasi dan kesepakatan desain kelompok.</text>
+</svg>

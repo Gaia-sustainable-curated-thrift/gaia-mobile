@@ -6,6 +6,7 @@ import '../models/transaction.dart';
 import '../services/transaction_api.dart';
 import '../services/user_session.dart';
 import '../design_system/gaia_design.dart';
+import 'package:flutter/services.dart';
 
 class TransactionPage extends StatefulWidget {
   const TransactionPage({super.key});
@@ -25,6 +26,7 @@ class _TransactionPageState extends State<TransactionPage> {
 
   Timer? _countdownTimer;
   bool _refreshingExpired = false;
+  DateTime? _lastExpiredRefresh;
 
   @override
   void initState() {
@@ -44,11 +46,18 @@ class _TransactionPageState extends State<TransactionPage> {
             !transaction.expiresAt!.isAfter(now),
       );
 
-      if (hasExpiredPayment && !_refreshingExpired) {
+      final canRefresh =
+          _lastExpiredRefresh == null ||
+          now.difference(_lastExpiredRefresh!) >= const Duration(seconds: 30);
+
+      if (hasExpiredPayment && !_refreshingExpired && canRefresh) {
         _refreshingExpired = true;
+        _lastExpiredRefresh = now;
 
         _loadTransactions(_loadedToken).whenComplete(() {
-          _refreshingExpired = false;
+          if (mounted) {
+            _refreshingExpired = false;
+          }
         });
       }
     });
@@ -371,6 +380,53 @@ class _TransactionPageState extends State<TransactionPage> {
                       'Pembayaran: ${transaction.paymentMethod}',
                       style: const TextStyle(color: Colors.grey),
                     ),
+                  ],
+
+                  if (transaction.status == 'in_transit' ||
+                      transaction.status == 'completed') ...[
+                    const Divider(height: 24),
+                    const Text(
+                      'Informasi Pengiriman',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    if (transaction.courier.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text('Kurir: ${transaction.courier}'),
+                    ],
+                    if (transaction.trackingNumber.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Nomor Resi: ${transaction.trackingNumber}',
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Salin nomor resi',
+                            icon: const Icon(Icons.copy, size: 18),
+                            onPressed: () {
+                              Clipboard.setData(
+                                ClipboardData(text: transaction.trackingNumber),
+                              );
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Nomor resi berhasil disalin'),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (transaction.statusNote.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Keterangan: ${transaction.statusNote}'),
+                    ],
                   ],
                 ],
               ),

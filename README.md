@@ -26,9 +26,9 @@ GAIA Mobile membantu pengguna menemukan pakaian preloved dan menggunakan marketp
 | --- | --- | --- |
 | User / Authentication | Autentikasi, profil, wishlist, dan keamanan akun | `/api/accounts/`; lihat [integrasi User](#modul-user-integrasi-mobile-dan-web) |
 | Product / Listing | Katalog dan detail produk | `GET /api/products/`, `GET /api/products/<id>/`; operasi tulis memerlukan autentikasi |
-| Chat / Messaging | Inbox dan percakapan | Dalam pengembangan |
+| Chat / Messaging | Inbox, ruang chat, foto, penawaran harga, chat seller dan Gaia Care | `/api/chat/`; lihat [modul Chat](#modul-chat--messaging) |
 | Transaksi | Keranjang dan pesanan | Dalam pengembangan |
-| Review & Rating | Review seller | Dalam pengembangan |
+| Review & Rating | Daftar, tambah, edit, dan hapus review seller dengan rating 1-5 | `/api/reviews/`; lihat [modul Review](#modul-review--rating) |
 
 Data Product berasal dari endpoint Django REST Framework, bukan katalog statis dalam aplikasi.
 
@@ -98,6 +98,140 @@ dart run tool/user_api_smoke.dart http://127.0.0.1:8897/api/accounts/
 Smoke test membuat akun sementara, menjalankan HTTP nyata dari Dart ke Django, memeriksa unggah foto, profil, wishlist, serta pencabutan token setelah logout, lalu menghapus akun sementara. Hanya host localhost/127.0.0.1 diizinkan oleh script.
 
 Halaman/navigasi dan API User sudah terhubung; backend produksi sudah dideploy. Verifikasi registrasi/login/profil dilakukan menggunakan HTTP nyata terhadap database lokal terisolasi; pemeriksaan produksi dilakukan secara read-only tanpa mengubah akun pengguna. Pengiriman email ke inbox produksi belum diuji dan bergantung pada konfigurasi SMTP. Poin Aturan Umum nomor 6 tetap perlu dicocokkan dengan dokumen tugas lengkap.
+
+## Modul Review & Rating
+
+Penanggung jawab: **Keisha Janice Maulina Napitupulu (2506551232)**.
+Modul ini digunakan untuk melihat dan memberikan review kepada seller.
+Ada dua pilihan tampilan, yaitu Semua review dan Review saya. Setelah login,
+buyer bisa memilih pesanan selesai untuk menulis review, lalu mengedit atau
+menghapus review sendiri. Formnya berisi rating 1-5, judul, dan komentar.
+
+Flutter menggunakan token dari `UserSession` yang sama dengan modul akun.
+`ReviewApi` mengirim request secara asinkron. Respons JSON diubah menjadi model
+`Review` dan `ReviewOrder`, lalu ditampilkan oleh widget. `FutureBuilder`
+menangani loading, error, dan data, sedangkan `setState` memperbarui tampilan
+setelah tambah, edit, atau hapus review. Backend menentukan reviewer dari akun
+yang login dan seller dari pesanan. Data review di Flutter dan website
+tersimpan di database Django yang sama.
+
+### Integrasi dengan PWS
+
+Backend sudah di-merge lewat [Gaia PR #40](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/40)
+dan berhasil di-deploy ke PWS. Endpointnya bisa dibuka di
+[API Review PWS](https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/reviews/).
+Kode Flutter juga sudah di-merge lewat [GAIA Mobile PR #10](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile/pull/10).
+
+Pada 6 Desember 2026, saya mencoba tambah, lihat, edit, dan hapus review lewat
+Flutter Web, baik dengan backend lokal maupun PWS. Review yang ditambah dan
+diedit di Flutter muncul di website setelah halaman dimuat ulang. Saat review
+dihapus dari Flutter, review tersebut juga hilang dari website. Pilihan pesanan
+selesai berhasil dimuat setelah login. Untuk pengujian ini, status pesanan uji
+diubah menjadi Completed melalui admin.
+
+### Endpoint utama Review
+
+Seluruh path menggunakan awalan `/api/reviews/`. Operasi tulis dan data pribadi
+memerlukan header `Authorization: Token <token>` dari modul User.
+
+| Metode | Path | Fungsi |
+| --- | --- | --- |
+| GET | `/api/reviews/?page=1` | Membaca review dan rating publik dengan pagination. |
+| GET | `/api/reviews/mine/?page=1` | Membaca review yang ditulis akun login. |
+| GET | `/api/reviews/eligible-orders/?page=1` | Memilih pesanan selesai milik buyer yang belum direview. |
+| POST | `/api/reviews/` | Menambah review dengan `order`, `rating`, `title`, dan `comment`. |
+| PATCH, DELETE | `/api/reviews/<id>/` | Mengedit atau menghapus review sendiri. |
+
+### Pengujian dan cara menjalankan
+
+Hasil pengujian: 108 tes modul `reviews` di backend dan 30 tes Flutter lulus.
+`flutter analyze --no-pub` tidak menemukan masalah. Tes backend dan browser di
+GitHub Actions pada PR #40 juga berhasil. Tes Flutter mencakup validasi form,
+error API, tombol edit/hapus sesuai akun, logout saat request berjalan, dan
+tampilan form pada lebar 320 px saat keyboard muncul. Saya juga mencoba
+menyimpan form kosong untuk memastikan pesan validasinya muncul. Tes tambahan
+mencakup pesanan yang baru selesai setelah hasil kosong, retry pemuatan pesanan
+berikutnya, dan kembali ke halaman pertama ketika halaman review tidak tersedia.
+
+Pengujian manual dilakukan lewat Flutter Web. APK release juga sudah berhasil
+dibangun dan dijalankan di emulator Android. 
+
+Tema aplikasi dan halaman Review memakai warna, font, dan logo dari website
+GAIA. Pengaturannya ada di
+`lib/theme/gaia_theme.dart`.
+
+Penjelasan alur kode dan langkah demo ada di
+[panduan modul Review](docs/review-rating.md).
+
+```bash
+flutter test --no-pub --concurrency=1
+flutter analyze --no-pub
+
+# Preview Flutter Web memakai API PWS bawaan, dari folder gaia-mobile.
+flutter run -d web-server --no-pub --web-hostname=127.0.0.1 --web-port=5173
+```
+
+Untuk menguji backend lokal pada port 8001 melalui browser, gunakan base URL
+Review `http://127.0.0.1:8001/api/reviews/` dan User
+`http://127.0.0.1:8001/api/accounts/` melalui `--dart-define` masing-masing
+`GAIA_REVIEW_API_BASE_URL` dan `GAIA_USER_API_BASE_URL`. Pada emulator Android,
+alamat komputer host menggunakan `10.0.2.2` dengan port backend yang sama.
+Akun dan pesanan database lokal terpisah dari PWS.
+
+**Penggunaan AI pada modul Review:** ChatGPT digunakan untuk membantu penulisan
+dan penyederhanaan kode, tes otomatis, serta dokumentasi. Saya menguji alur review
+secara manual di lingkungan lokal dan PWS.
+
+## Modul Chat / Messaging
+
+Penanggung jawab: **I Gede Devadatta A.D. (2506622481)**.
+Chat menghubungkan buyer dengan seller untuk tanya jawab dan tawar-menawar, serta
+user dengan Gaia Care untuk bantuan umum dan pertanyaan pesanan. Data chat di
+Flutter dan website memakai tabel `Conversation` dan `Message` yang sama, jadi
+pesan yang dikirim dari salah satu aplikasi muncul di aplikasi lain.
+
+Fitur di Flutter:
+
+- Inbox berisi daftar chat, pencarian (nama, produk, nomor pesanan), filter belum dibaca, dan badge jumlah pesan baru. Inbox diperbarui otomatis tiap 15 detik dan bisa ditarik untuk refresh.
+- Tombol **Gaia Care** di inbox membuka chat bantuan.
+- Tombol **Chat Seller** di detail produk membuka (atau melanjutkan) chat dengan seller produk tersebut.
+- Ruang chat menampilkan kartu produk, pesan teks, foto, kartu produk, pesan sistem, dan status *Dibaca*. Pesan baru diambil tiap 4 detik.
+- Kirim teks dan foto dari galeri (maksimal 5 MB).
+- Buyer dapat mengajukan penawaran harga. Seller dapat menerima atau menolaknya, dan harga yang diterima dipakai saat checkout (sama seperti web).
+- Error jaringan, sesi berakhir (token dicabut), dan halaman kosong ditampilkan di UI. Tanpa login, tab Chat menampilkan ajakan masuk dan tidak mengirim request.
+
+Flutter memakai token dari `UserSession` modul User. `ChatApi` mengirim header
+`Authorization: Token <token>`, lalu JSON diubah menjadi model `Conversation` dan
+`ChatMessage`. Aturan chat (hanya peserta yang bisa membaca, buyer tidak bisa chat
+listing sendiri, hanya buyer yang bisa menawar, hanya seller yang bisa menjawab
+penawaran) dicek di backend lewat `chat/services.py` yang sama dengan web.
+
+### Endpoint Chat
+
+Semua path memakai awalan `/api/chat/` dan memerlukan login. User hanya dapat
+mengakses chat yang diikutinya; chat orang lain mengembalikan 404.
+
+| Metode | Path | Fungsi |
+| --- | --- | --- |
+| GET | `conversations/?q=&filter=unread` | Inbox, dengan pencarian dan filter belum dibaca. |
+| GET | `conversations/<id>/` | Detail satu chat, termasuk `role` (buyer/seller) dan `can_offer`. |
+| GET | `conversations/unread-count/` | Total pesan belum dibaca. |
+| POST | `conversations/start/` | Buka chat: `{"product_id": id}` dengan seller, `{"order_id": id}` dengan Gaia Care tentang pesanan, atau `{}` untuk bantuan Gaia Care. |
+| GET | `conversations/<id>/messages/?after=<id>` | Daftar pesan; pesan lawan bicara ditandai dibaca. |
+| POST | `conversations/<id>/messages/` | Kirim pesan: `text` (`body`), `image` (multipart `image`), `offer` (`offer_price`), atau `product` (`product`). |
+| POST | `conversations/<id>/offers/<message_id>/` | Seller menjawab penawaran dengan `{"action": "accept"}` atau `"decline"`. |
+
+Default URL: `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/chat/`. Untuk server lokal:
+
+```bash
+flutter run --dart-define=GAIA_CHAT_API_URL=http://10.0.2.2:8000/api/chat/
+```
+
+### Pengujian
+
+Backend: `python manage.py test chat` (tes API ada di `chat/test_api.py`).
+Flutter: `flutter test test/chat_test.dart` menguji inbox, kirim pesan dengan token,
+penawaran buyer, jawaban seller, sesi berakhir, dan tombol Chat Seller untuk guest.
 
 ## Alur integrasi data
 

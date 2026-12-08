@@ -10,6 +10,7 @@ import '../services/user_session.dart';
 import 'product_search_page.dart';
 import 'product_listing_page.dart';
 import 'bag_actions.dart';
+import 'chat_room_page.dart';
 
 class ProductPage extends StatefulWidget {
   const ProductPage({super.key, this.api, this.initialCategory});
@@ -549,6 +550,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        ChatStartButton(productId: product.id),
                       ],
                       const SizedBox(height: 24),
                       Text(

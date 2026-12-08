@@ -62,6 +62,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/home/
+    - assets/branding/gaia-emblem.png
   fonts:
     - family: EBGaramond
       fonts:
@@ -69,6 +70,14 @@ flutter:
     - family: PlusJakartaSans
       fonts:
         - asset: assets/fonts/PlusJakartaSans.ttf
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+    - family: CormorantGaramond
+      fonts:
+        - asset: assets/fonts/CormorantGaramond-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/CormorantGaramond-SemiBold.ttf
+          weight: 600
 
   # To add assets to your application, add an assets section, like this:
   # assets:
