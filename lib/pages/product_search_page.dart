@@ -215,13 +215,24 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                                         RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
                                         (m) => '${m[1]}.',
                                       );
-                                  void open() => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          ProductDetailPage(product: product),
-                                    ),
-                                  );
+                                  Future<void> open() async {
+                                    final changed = await Navigator.push<bool>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => ProductDetailPage(
+                                          product: product,
+                                          api: widget.api,
+                                        ),
+                                      ),
+                                    );
+                                    if (mounted && changed == true) {
+                                      setState(() {
+                                        _products = (widget.api ?? ProductApi())
+                                            .fetchProducts();
+                                      });
+                                    }
+                                  }
+
                                   return GaiaProductCard(
                                     title: product.title,
                                     subtitle: conditionLabel(product.condition),

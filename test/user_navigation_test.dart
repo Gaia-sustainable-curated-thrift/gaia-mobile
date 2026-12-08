@@ -48,7 +48,10 @@ Future<UserSession> openAccount(
   await tester.pumpWidget(
     UserScope(
       session: session,
-      child: const MaterialApp(home: Scaffold(body: AccountPage())),
+      child: MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
+        home: const Scaffold(body: AccountPage()),
+      ),
     ),
   );
   return session;

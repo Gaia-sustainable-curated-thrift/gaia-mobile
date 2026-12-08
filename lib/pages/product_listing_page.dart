@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../design_system/gaia_design.dart';
+import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/product_api.dart';
 import '../services/user_session.dart';
@@ -11,9 +12,10 @@ import 'product_search_page.dart';
 import 'bag_actions.dart';
 
 class ProductListingPage extends StatefulWidget {
-  const ProductListingPage({super.key, this.api, this.onBack});
+  const ProductListingPage({super.key, this.api, this.onBack, this.product});
   final ProductApi? api;
   final VoidCallback? onBack;
+  final Product? product;
 
   @override
   State<ProductListingPage> createState() => ProductListingPageState();
@@ -32,6 +34,7 @@ class ProductListingPageState extends State<ProductListingPage> {
   String _condition = 'good';
   bool _showCategories = false;
   bool _busy = false;
+  bool get _editing => widget.product != null;
 
   Future<bool> confirmLeave() async {
     if (_busy) return false;
@@ -46,13 +49,38 @@ class ProductListingPageState extends State<ProductListingPage> {
 
   Future<void> _goBack() async {
     final leave = await confirmLeave();
-    if (leave && mounted) widget.onBack?.call();
+    if (!leave || !mounted) return;
+    final onBack = widget.onBack;
+    if (onBack != null) {
+      onBack();
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
   void initState() {
     super.initState();
     _api = widget.api ?? ProductApi();
+    final product = widget.product;
+    if (product != null) {
+      _title.text = product.title;
+      _price.text = _PriceFormatter()
+          .formatEditUpdate(
+            TextEditingValue.empty,
+            TextEditingValue(text: '${product.price}'),
+          )
+          .text;
+      _condition = product.condition;
+      final categoryId = product.categoryId;
+      if (categoryId != null) {
+        _category = ProductCategory(
+          id: categoryId,
+          name: product.categoryName,
+          department: product.department ?? '',
+        );
+      }
+    }
   }
 
   @override
@@ -96,6 +124,7 @@ class ProductListingPageState extends State<ProductListingPage> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     if (!_form.currentState!.validate()) return;
     if (_category == null) {
       ScaffoldMessenger.of(context)
@@ -103,17 +132,30 @@ class ProductListingPageState extends State<ProductListingPage> {
       return;
     }
     final session = UserScope.maybeOf(context);
-    if (session?.api.token == null) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => const LoginPage(returnToPrevious: true),
-        ),
-      );
-      if (!mounted || session?.api.token == null) return;
-    }
     setState(() => _busy = true);
     try {
+      if (session?.api.token == null) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => const LoginPage(returnToPrevious: true),
+          ),
+        );
+        if (!mounted || session?.api.token == null) return;
+      }
+      final product = widget.product;
+      if (product != null) {
+        await _api.updateListing(
+          id: product.id,
+          token: session!.api.token!,
+          category: _category!.id,
+          title: _title.text.trim(),
+          condition: _condition,
+          price: int.parse(_price.text.replaceAll('.', '')),
+        );
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
       await _api.createListing(
         token: session!.api.token!,
         category: _category!.id,
@@ -190,13 +232,13 @@ class ProductListingPageState extends State<ProductListingPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'List an item',
+                          _editing ? 'Edit listing' : 'List an item',
                           style: GaiaText.heading.copyWith(
                             color: GaiaColors.green,
                           ),
                         ),
                         const SizedBox(height: 24),
-                        _label('Select maximum 5 photos'),
+                        if (!_editing) _label('Select maximum 5 photos'),
                         if (_photos.length > 1)
                           const Text(
                             'Hold and drag to reorder, or tap Set cover.',
@@ -224,7 +266,7 @@ class ProductListingPageState extends State<ProductListingPage> {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        if (_photos.length < 5)
+                        if (!_editing && _photos.length < 5)
                           InkWell(
                             onTap: _busy ? null : _addPhotos,
                             borderRadius: BorderRadius.circular(24),
@@ -268,7 +310,13 @@ class ProductListingPageState extends State<ProductListingPage> {
                                   child: Text(
                                     _category == null
                                         ? 'Select category'
-                                        : '${_category!.department} · ${categoryLabel(_category!.name)}',
+                                        : [
+                                            if (_category!
+                                                .department
+                                                .isNotEmpty)
+                                              _category!.department,
+                                            categoryLabel(_category!.name),
+                                          ].join(' · '),
                                     style: GaiaText.body,
                                   ),
                                 ),
@@ -452,7 +500,9 @@ class ProductListingPageState extends State<ProductListingPage> {
                         ),
                         const SizedBox(height: 24),
                         GaiaButton(
-                          label: _busy ? 'Listing...' : 'List item',
+                          label: _busy
+                              ? 'Saving...'
+                              : (_editing ? 'Save changes' : 'List item'),
                           onPressed: _busy ? null : _submit,
                         ),
                         const GaiaBottomScrollSpace(),

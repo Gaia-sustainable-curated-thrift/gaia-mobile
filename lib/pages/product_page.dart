@@ -8,6 +8,7 @@ import '../design_system/gaia_design.dart';
 import '../services/product_api.dart';
 import '../services/user_session.dart';
 import 'product_search_page.dart';
+import 'product_listing_page.dart';
 import 'bag_actions.dart';
 
 class ProductPage extends StatefulWidget {
@@ -220,6 +221,7 @@ class _ProductPageState extends State<ProductPage> {
                             (context, index) => _ProductCard(
                               product: filtered[index],
                               api: _api,
+                              onChanged: _retry,
                             ),
                             childCount: filtered.length,
                           ),
@@ -245,10 +247,15 @@ class _ProductPageState extends State<ProductPage> {
 }
 
 class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.product, required this.api});
+  const _ProductCard({
+    required this.product,
+    required this.api,
+    required this.onChanged,
+  });
 
   final Product product;
   final ProductApi api;
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -258,11 +265,14 @@ class _ProductCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => ProductDetailPage(product: product, api: api),
-          ),
-        ),
+        onTap: () async {
+          final changed = await Navigator.of(context).push<bool>(
+            MaterialPageRoute(
+              builder: (_) => ProductDetailPage(product: product, api: api),
+            ),
+          );
+          if (context.mounted && changed == true) onChanged();
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -330,6 +340,50 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   final _searchController = TextEditingController();
   late final Future<List<Product>> _recommendations;
   late Future<Product> _details;
+  bool _deleting = false;
+
+  Future<void> _edit(Product product) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          body: ProductListingPage(product: product, api: widget.api),
+        ),
+      ),
+    );
+    if (mounted && changed == true) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _delete(String token) async {
+    if (_deleting) return;
+    setState(() => _deleting = true);
+    try {
+      final confirmed = await showGaiaConfirmation(
+        context,
+        title: 'Delete listing?',
+        message: 'This item will no longer appear in the shop.',
+        confirmLabel: 'Delete',
+      );
+      if (!mounted || !confirmed) return;
+      if (UserScope.maybeOf(context)?.api.token != token) {
+        throw Exception('Sesi berubah. Silakan masuk lagi.');
+      }
+      await (widget.api ?? ProductApi()).deleteListing(
+        widget.product.id,
+        token,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Listing deleted.')));
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
+      }
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
 
   @override
   void initState() {
@@ -347,6 +401,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
+    final session = UserScope.maybeOf(context);
+    final token = session?.api.token;
+    final isOwner =
+        token != null && session?.user?.text('username') == product.sellerName;
     void unavailable() {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -451,37 +509,47 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      GaiaButton(
-                        label: 'Add to bag',
-                        leadingIcon: Icons.shopping_bag_outlined,
-                        onPressed: () => addProductToBag(context, product),
-                      ),
-                      const SizedBox(height: 8),
-                      _SaveProductButton(
-                        productId: product.id,
-                        fullWidth: true,
-                        onSaved: () => setState(() {
-                          _details = (widget.api ?? ProductApi()).fetchProduct(
-                            product.id,
-                          );
-                        }),
-                      ),
-                      const SizedBox(height: 4),
-                      FutureBuilder<Product>(
-                        future: _details,
-                        builder: (context, snapshot) => Text(
-                          snapshot.data?.wishlistCount == null
-                              ? '— people have saved this'
-                              : '${snapshot.data!.wishlistCount} people have saved this',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontFamily: 'PlusJakartaSans',
-                            fontSize: 12,
-                            height: 1.5,
-                            color: GaiaColors.green,
+                      if (isOwner) ...[
+                        GaiaButton(
+                          label: 'Edit listing',
+                          onPressed: _deleting ? null : () => _edit(product),
+                        ),
+                        TextButton(
+                          onPressed: _deleting ? null : () => _delete(token),
+                          child: const Text('Delete listing'),
+                        ),
+                      ] else ...[
+                        GaiaButton(
+                          label: 'Add to bag',
+                          leadingIcon: Icons.shopping_bag_outlined,
+                          onPressed: () => addProductToBag(context, product),
+                        ),
+                        const SizedBox(height: 8),
+                        _SaveProductButton(
+                          productId: product.id,
+                          fullWidth: true,
+                          onSaved: () => setState(() {
+                            _details = (widget.api ?? ProductApi())
+                                .fetchProduct(product.id);
+                          }),
+                        ),
+                        const SizedBox(height: 4),
+                        FutureBuilder<Product>(
+                          future: _details,
+                          builder: (context, snapshot) => Text(
+                            snapshot.data?.wishlistCount == null
+                                ? '— people have saved this'
+                                : '${snapshot.data!.wishlistCount} people have saved this',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'PlusJakartaSans',
+                              fontSize: 12,
+                              height: 1.5,
+                              color: GaiaColors.green,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                       const SizedBox(height: 24),
                       Text(
                         'Listed by',
@@ -620,15 +688,19 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                 subtitle: conditionLabel(other.condition),
                                 price: _rupiah(other.price),
                                 imageUrl: other.imageUrl,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => ProductDetailPage(
-                                      product: other,
-                                      api: widget.api,
+                                onTap: () async {
+                                  final changed = await Navigator.push<bool>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ProductDetailPage(
+                                        product: other,
+                                        api: widget.api,
+                                      ),
                                     ),
-                                  ),
-                                ),
+                                  );
+                                  if (mounted && changed == true)
+                                    Navigator.of(this.context).pop(true);
+                                },
                                 actionLabel: 'Add to bag',
                                 onAction: () => addProductToBag(context, other),
                               );

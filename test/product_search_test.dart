@@ -39,6 +39,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
         home: Scaffold(
           body: ProductHomePage(
             api: _SearchApi(),
@@ -68,6 +69,7 @@ void main() {
     expect(search.controller!.text, isEmpty);
   });
   Widget page() => MaterialApp(
+    theme: ThemeData(splashFactory: NoSplash.splashFactory),
     home: ProductSearchPage(api: _SearchApi(), onWishlist: () {}, onBag: () {}),
   );
 

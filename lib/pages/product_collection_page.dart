@@ -33,7 +33,8 @@ class ProductCollectionPage extends StatefulWidget {
 
 class _ProductCollectionPageState extends State<ProductCollectionPage> {
   static const categories = ['Tops', 'Bottoms', 'Bags', 'Shoes'];
-  late Future<List<Product>> _future;
+  late final ProductApi _api = widget.api ?? ProductApi();
+  late Future<({List<Product> products, bool offline})> _future;
   late int _selected;
   GaiaPriceConditionValue _filters = const GaiaPriceConditionValue();
   final _searchController = TextEditingController();
@@ -43,7 +44,13 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
     super.initState();
     final selected = categories.indexOf(widget.initialCategory ?? '');
     _selected = selected < 0 ? 0 : selected;
-    _future = (widget.api ?? ProductApi()).fetchProducts();
+    _future = _api.fetchCatalog();
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _api.fetchCatalog();
+    });
   }
 
   @override
@@ -121,7 +128,7 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                               setState(() => _filters = filters),
                         ),
                         const SizedBox(height: 24),
-                        FutureBuilder<List<Product>>(
+                        FutureBuilder<({List<Product> products, bool offline})>(
                           future: _future,
                           builder: (context, snapshot) {
                             if (snapshot.connectionState !=
@@ -135,16 +142,14 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                 children: [
                                   const Text('Produk belum bisa dimuat.'),
                                   TextButton(
-                                    onPressed: () => setState(() {
-                                      _future = (widget.api ?? ProductApi())
-                                          .fetchProducts();
-                                    }),
+                                    onPressed: _reload,
                                     child: const Text('Coba lagi'),
                                   ),
                                 ],
                               );
                             }
-                            final all = [...?snapshot.data];
+                            final catalog = snapshot.requireData;
+                            final all = [...catalog.products];
                             all.sort((a, b) {
                               final time = (b.createdAt ?? DateTime(1970))
                                   .compareTo(a.createdAt ?? DateTime(1970));
@@ -187,12 +192,18 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                           )),
                                 )
                                 .toList();
-                            if (products.isEmpty) {
-                              return const Text(
-                                'Belum ada produk untuk kategori ini.',
-                              );
-                            }
-                            return GridView.builder(
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (catalog.offline)
+                                  ListTile(
+                                    leading: const Icon(Icons.cloud_off_outlined),
+                                    title: const Text('Offline · Showing last saved catalog'),
+                                    trailing: TextButton(onPressed: _reload, child: const Text('Retry')),
+                                  ),
+                                if (products.isEmpty)
+                                  const Text('Belum ada produk untuk kategori ini.')
+                                else GridView.builder(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               gridDelegate:
@@ -211,13 +222,21 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                       RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
                                       (m) => '${m[1]}.',
                                     );
-                                void openDetail() => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) =>
-                                        ProductDetailPage(product: product),
-                                  ),
-                                );
+                                Future<void> openDetail() async {
+                                  final changed = await Navigator.push<bool>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ProductDetailPage(
+                                        product: product,
+                                        api: widget.api,
+                                      ),
+                                    ),
+                                  );
+                                  if (mounted && changed == true) {
+                                       _reload();
+                                  }
+                                }
+
                                 return GaiaProductCard(
                                   title: product.title,
                                   subtitle: conditionLabel(product.condition),
@@ -229,6 +248,8 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                       addProductToBag(context, product),
                                 );
                               },
+                                ),
+                              ],
                             );
                           },
                         ),

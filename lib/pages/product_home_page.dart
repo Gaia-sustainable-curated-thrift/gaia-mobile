@@ -199,7 +199,18 @@ class _ProductHomePageState extends State<ProductHomePage> {
                                     ),
                                 itemCount: products.length,
                                 itemBuilder: (context, index) =>
-                                    _HomeProductCard(product: products[index]),
+                                    _HomeProductCard(
+                                      product: products[index],
+                                      api: widget.api,
+                                      onChanged: () {
+                                        if (!mounted) return;
+                                        setState(() {
+                                          _products =
+                                              (widget.api ?? ProductApi())
+                                                  .fetchProducts();
+                                        });
+                                      },
+                                    ),
                               );
                             },
                           ),
@@ -488,20 +499,30 @@ class _Discover extends StatelessWidget {
 }
 
 class _HomeProductCard extends StatelessWidget {
-  const _HomeProductCard({required this.product});
+  const _HomeProductCard({
+    required this.product,
+    required this.api,
+    required this.onChanged,
+  });
   final Product product;
+  final ProductApi? api;
+  final VoidCallback onChanged;
   @override
   Widget build(BuildContext context) {
     final price = product.price.toString().replaceAllMapped(
       RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
       (m) => '${m[1]}.',
     );
-    void openDetail() => Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => ProductDetailPage(product: product),
-      ),
-    );
+    Future<void> openDetail() async {
+      final changed = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProductDetailPage(product: product, api: api),
+        ),
+      );
+      if (changed == true) onChanged();
+    }
+
     return GaiaProductCard(
       title: product.title,
       subtitle: conditionLabel(product.condition),

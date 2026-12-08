@@ -47,4 +47,18 @@ class Product {
     wishlistCount: (json['wishlist_count'] as num?)?.toInt(),
     categoryId: (json['category'] as num?)?.toInt(),
   );
+
+  Map<String, dynamic> toCatalogJson() => {
+    'id': id,
+    'title': title,
+    'description': description,
+    'price': price,
+    'condition': condition,
+    'category': categoryId,
+    'category_name': categoryName,
+    'seller_name': sellerName,
+    'image_url': imageUrl,
+    'created_at': createdAt?.toIso8601String(),
+    'department': department,
+  };
 }

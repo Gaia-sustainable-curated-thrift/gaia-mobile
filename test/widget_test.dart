@@ -26,6 +26,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
         home: Scaffold(body: ProductPage(api: _FakeProductApi())),
       ),
     );

@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/product.dart';
 
@@ -15,6 +17,7 @@ class ProductApi {
     'GAIA_API_BASE_URL',
     defaultValue: 'https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/products/',
   );
+  static const _catalogKey = 'gaia_product_catalog_v1:$endpoint';
 
   Future<List<ProductCategory>> fetchCategories() async {
     final base = Uri.parse(endpoint);
@@ -103,13 +106,67 @@ class ProductApi {
             : 'Listing gagal disimpan (${response.statusCode}).',
       );
     }
-    return Product.fromJson(data as Map<String, dynamic>);
+    final product = Product.fromJson(data as Map<String, dynamic>);
+    await _discardCatalog();
+    return product;
+  }
+
+  /// The public catalog can show its last successful snapshot when offline.
+  Future<({List<Product> products, bool offline})> fetchCatalog() async {
+    final List<Product> products;
+    try {
+      products = await fetchProducts();
+    } catch (error) {
+      if (error is! http.ClientException &&
+          error is! TimeoutException &&
+          error is! _CatalogServerUnavailable) {
+        rethrow;
+      }
+      final cached = await _cachedCatalog();
+      if (cached == null) rethrow;
+      return (products: cached, offline: true);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _catalogKey,
+        jsonEncode(products.map((product) => product.toCatalogJson()).toList()),
+      );
+    } catch (_) {
+      // Storage failure does not prevent displaying fresh data.
+    }
+    return (products: products, offline: false);
+  }
+
+  Future<List<Product>?> _cachedCatalog() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_catalogKey);
+      if (raw == null) return null;
+      return (jsonDecode(raw) as List)
+          .map((row) => Product.fromJson(row as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _discardCatalog() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_catalogKey);
+    } catch (_) {
+      // The server has already applied the change.
+    }
   }
 
   Future<List<Product>> fetchProducts() async {
     final response = await _get(Uri.parse(endpoint))
         .timeout(const Duration(seconds: 15));
 
+    if (response.statusCode >= 500) {
+      throw _CatalogServerUnavailable(response.statusCode);
+    }
     if (response.statusCode != 200) {
       throw Exception('Server mengembalikan status ${response.statusCode}.');
     }
@@ -122,9 +179,7 @@ class ProductApi {
   }
 
   Future<Product> fetchProduct(int id) async {
-    final base = Uri.parse(endpoint);
-    final path = base.path.endsWith('/') ? base.path : '${base.path}/';
-    final response = await _get(base.replace(path: '$path$id/'))
+    final response = await _get(_productUri(id))
         .timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
       throw Exception('Server mengembalikan status ${response.statusCode}.');
@@ -133,6 +188,69 @@ class ProductApi {
       jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
     );
   }
+
+  Uri _productUri(int id) {
+    final base = Uri.parse(endpoint);
+    final path = base.path.endsWith('/') ? base.path : '${base.path}/';
+    return base.replace(path: '$path$id/');
+  }
+
+  Future<void> updateListing({
+    required int id,
+    required String token,
+    required String title,
+    required int category,
+    required String condition,
+    required int price,
+  }) => _writeListing('PATCH', id, token, 200, {
+    'title': title,
+    'category': category,
+    'condition': condition,
+    'price': price,
+  });
+
+  Future<void> deleteListing(int id, String token) =>
+      _writeListing('DELETE', id, token, 204);
+
+  Future<void> _writeListing(
+    String method,
+    int id,
+    String token,
+    int expectedStatus, [
+    Map<String, Object>? fields,
+  ]) async {
+    final request = http.Request(method, _productUri(id))
+      ..headers['Authorization'] = 'Token $token'
+      ..headers['Accept'] = 'application/json';
+    if (fields != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(fields);
+    }
+    final response = await (() async {
+      final stream = await (client?.send(request) ?? request.send());
+      return http.Response.fromStream(stream);
+    })().timeout(const Duration(seconds: 20));
+    if (response.statusCode == expectedStatus) {
+      await _discardCatalog();
+      return;
+    }
+    final fallback = 'Perubahan listing gagal (${response.statusCode}).';
+    Object? error;
+    try {
+      error = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw Exception(fallback);
+    }
+    throw Exception(error is Map ? error['detail'] ?? error : fallback);
+  }
+}
+
+class _CatalogServerUnavailable implements Exception {
+  const _CatalogServerUnavailable(this.status);
+  final int status;
+
+  @override
+  String toString() => 'Katalog belum tersedia ($status).';
 }
 
 class ProductCategory {
