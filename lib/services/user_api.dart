@@ -3,12 +3,18 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/product.dart';
 import '../models/wishlist_item.dart';
 
 class UserApiException implements Exception {
-  const UserApiException(this.message, [this.statusCode]);
+  const UserApiException(
+    this.message, [
+    this.statusCode,
+    this.errors = const {},
+  ]);
   final String message;
   final int? statusCode;
+  final Map<String, String> errors;
   @override
   String toString() => message;
 }
@@ -30,6 +36,54 @@ class UserApi {
 
   Future<WishlistResult> fetchWishlist(int page) async =>
       WishlistResult.fromJson(await request('GET', 'wishlist/?page=$page'));
+
+  Future<({List<Product> items, bool hasNext, bool hasPrevious})>
+  fetchMyProducts(int page, String status) async {
+    final query = Uri(
+      queryParameters: {
+        'page': '$page',
+        if (status.isNotEmpty) 'status': status,
+      },
+    ).query;
+    final data = await request('GET', 'products/?$query');
+    final rows = data['results'];
+    if (rows is! List) {
+      throw const UserApiException('Format daftar produk tidak sesuai.');
+    }
+    return (
+      items: [
+        for (final row in rows) Product.fromJson(row as Map<String, dynamic>),
+      ],
+      hasNext: data['next'] != null,
+      hasPrevious: data['previous'] != null,
+    );
+  }
+
+  Future<WishlistItem?> findFavorite(String productKey) async {
+    final requestToken = token;
+    for (var page = 1; token == requestToken && requestToken != null; page++) {
+      final result = await fetchWishlist(page);
+      if (token != requestToken) return null;
+      for (final item in result.items) {
+        if (item.productKey == productKey) return item;
+      }
+      if (!result.hasNext) return null;
+    }
+    return null;
+  }
+
+  Future<WishlistItem> addFavorite(int productId) async =>
+      WishlistItem.fromJson(
+        await request('POST', 'wishlist/products/$productId/'),
+      );
+
+  Future<void> removeFavorite(int itemId) async {
+    await request('DELETE', 'wishlist/$itemId/');
+  }
+
+  Future<void> restoreFavorite(int itemId) async {
+    await request('POST', 'wishlist/$itemId/restore/');
+  }
 
   Future<Map<String, dynamic>> request(
     String method,
@@ -83,18 +137,22 @@ class UserApi {
         );
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final message = body is Map
-            ? body.entries
-                  .map((entry) {
-                    final value = entry.value;
-                    final text = value is List ? value.join(' ') : '$value';
-                    return entry.key == 'detail' || entry.key == '__all__'
-                        ? text
-                        : '${entry.key}: $text';
-                  })
-                  .join('\n')
-            : 'Permintaan gagal (${response.statusCode}).';
-        throw UserApiException(message, response.statusCode);
+        final errors = <String, String>{
+          if (body is Map)
+            for (final entry in body.entries)
+              if (entry.value is String || entry.value is List)
+                entry.key.toString(): entry.value is List
+                    ? (entry.value as List).join(' ')
+                    : entry.value as String,
+        };
+        final message =
+            errors['detail'] ??
+            errors['__all__'] ??
+            errors['non_field_errors'] ??
+            (errors.isEmpty
+                ? 'Permintaan gagal (${response.statusCode}).'
+                : errors.values.join('\n'));
+        throw UserApiException(message, response.statusCode, errors);
       }
       if (body is! Map<String, dynamic>) {
         throw const UserApiException('Format respons akun tidak sesuai.');

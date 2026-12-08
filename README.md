@@ -41,12 +41,13 @@ Fitur terhubung:
 
 - Registrasi dan login menggunakan email atau username; validasi mengikuti form Django web.
 - Melihat dan mengedit profil, termasuk foto dari galeri (JPG, PNG, atau WebP hingga 2 MB). Email tetap hanya bisa dibaca.
-- Menyimpan produk dari ikon hati di detail produk; melihat wishlist dengan pagination 12 item, menghapus, dan undo.
+- Membuka wishlist dari katalog atau Akun. Detail produk menampilkan status favorit dan menyediakan simpan/hapus. Wishlist memakai pagination 12 item, tautan detail produk, dan undo.
+- Bagian Aktivitas saya di profil membuka pesanan melalui modul Transaksi dan Produk Saya. Produk Saya menampilkan semua listing sendiri, dengan filter Tersedia dan Terjual.
 - Mengirim ulang verifikasi email dan memperbarui status verifikasi.
-- Ganti password, meminta reset melalui email, logout dengan konfirmasi, serta hapus akun lokal dengan password, frasa `DELETE`, dan persetujuan. Backend menolak penghapusan saat ada pesanan aktif.
+- Ganti password, meminta reset melalui email, logout dengan konfirmasi, serta hapus akun di aplikasi. Akun dengan password menggunakannya untuk konfirmasi. Akun Google tanpa password memasukkan kode dari email terverifikasi. Kedua cara tetap memerlukan frasa `DELETE` dan persetujuan. Backend menolak penghapusan saat ada pesanan aktif.
 - Error jaringan, validasi backend, loading, dan sesi dicabut ditampilkan pada UI. Halaman privat memerlukan login.
 
-Tombol Google membuka login Gaia di browser. Sesi browser terpisah dari sesi Flutter karena API User belum punya pertukaran sesi Google. Akun tanpa password lokal memakai tautan penghapusan di web untuk konfirmasi lewat email.
+Tombol Google di Android memakai pemilih akun Google. Flutter mengirim ID token ke Django untuk memperoleh sesi Gaia. Login Google, kode hapus akun, dan daftar produk sendiri memerlukan API dari [Gaia PR #45](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/45).
 
 ### Kontrak API User
 
@@ -56,9 +57,12 @@ Semua respons berupa JSON; operasi 204 tidak mempunyai body. Endpoint privat mem
 | --- | --- | --- |
 | POST | `/api/accounts/register/` | `full_name`, `email`, `password1`, `password2` |
 | POST | `/api/accounts/login/` | `username` (email atau username), `password` |
+| GET, POST | `/api/accounts/google/` | Ambil client ID publik atau tukar `id_token` Google dengan token dan profil Gaia |
 | POST | `/api/accounts/logout/` | Mencabut token; 204 |
 | GET, PATCH | `/api/accounts/me/` | Profil sendiri. PATCH menerima nama, username, phone, city, country, dan foto opsional di field `avatar` melalui multipart. |
-| DELETE | `/api/accounts/me/` | `password`, `confirmation: DELETE`, `acknowledge: true`; 204 |
+| DELETE | `/api/accounts/me/` | `password` atau `code`, `confirmation: DELETE`, `acknowledge: true`; 204 |
+| POST | `/api/accounts/me/deletion-code/` | Kirim kode 6 digit ke email terverifikasi untuk akun tanpa password |
+| GET | `/api/accounts/products/?status=sold&page=1` | Produk milik pengguna. Status opsional `available` atau `sold`; 12 per halaman |
 | GET | `/api/accounts/wishlist/?page=1` | `{count, next, previous, results}`; 12 item per halaman |
 | POST | `/api/accounts/wishlist/products/<product_id>/` | Menyimpan produk tersedia milik pengguna lain |
 | DELETE | `/api/accounts/wishlist/<item_id>/` | Soft delete item sendiri; 204 |
@@ -71,9 +75,11 @@ Token disimpan di memori selama aplikasi berjalan; menutup aplikasi memerlukan l
 
 ### Backend dan konfigurasi
 
-Backend pendamping sudah digabung melalui [Gaia PR #36](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/36) dan [deploy PWS berhasil](https://github.com/Gaia-sustainable-curated-thrift/Gaia/actions/runs/44764616682) pada 20 November 2026. Endpoint User publik sudah merespons JSON; `/me/` dan `/wishlist/` menolak guest dengan 401, pemeriksaan token dummy mengembalikan 401 Invalid token (tabel token tersedia), dan katalog Product tetap merespons 200.
+API awal modul User sudah digabung melalui [Gaia PR #36](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/36) dan [deploy PWS berhasil](https://github.com/Gaia-sustainable-curated-thrift/Gaia/actions/runs/44764616682) pada 20 November 2026. Endpoint User publik sudah merespons JSON; `/me/` dan `/wishlist/` menolak guest dengan 401, pemeriksaan token dummy mengembalikan 401 Invalid token (tabel token tersedia), dan katalog Product tetap merespons 200.
 
-Untuk deployment baru, jalankan `python manage.py migrate` agar tabel `authtoken` bawaan DRF tersedia. Push branch fitur tidak otomatis deploy; workflow web melakukan deploy PWS dari `main`.
+Untuk deployment baru, jalankan `python manage.py migrate` untuk tabel token DRF dan kode penghapusan akun. PWS menjalankan workflow deploy dari `main`. Pengiriman kode membutuhkan backend email produksi.
+
+Daftarkan OAuth client Android di proyek Google Cloud yang sama dengan client Gaia di Django. Gunakan application ID `com.example.gaia_mobile` dan SHA-1 sertifikat yang menandatangani APK (`gradlew signingReport` untuk build lokal). Client ID server dibaca Flutter dari endpoint Django. Untuk iOS, daftarkan bundle ID, set `GAIA_GOOGLE_IOS_REVERSED_CLIENT_ID` sebagai build setting Xcode, dan jalankan Flutter dengan `--dart-define=GAIA_GOOGLE_IOS_CLIENT_ID=<client-id>`. Preview web menggunakan login email/password.
 
 Default User: `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/accounts/`.
 Default Product tetap `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/products/`.

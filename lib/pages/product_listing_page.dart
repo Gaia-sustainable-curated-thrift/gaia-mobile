@@ -9,6 +9,7 @@ import '../services/product_api.dart';
 import '../services/user_session.dart';
 import 'user/account_forms.dart';
 import 'product_search_page.dart';
+import 'user/account_sections.dart';
 import 'bag_actions.dart';
 
 class ProductListingPage extends StatefulWidget {
@@ -206,7 +207,6 @@ class ProductListingPageState extends State<ProductListingPage> {
                   GaiaNavBar(
                     onBack: _goBack,
                     onSearch: () {},
-                    onWishlist: () {},
                     onBag: () => openShoppingBag(context),
                     searchController: _search,
                     onSearchSubmitted: (query) async {
@@ -215,10 +215,10 @@ class ProductListingPageState extends State<ProductListingPage> {
                       await Navigator.push(
                         context,
                         MaterialPageRoute<void>(
-                          builder: (_) => ProductSearchPage(
+                          builder: (routeContext) => ProductSearchPage(
                             initialQuery: query.trim(),
                             api: _api,
-                            onWishlist: () {},
+                            onWishlist: () => openWishlist(routeContext),
                             onBag: () => openShoppingBag(context),
                           ),
                         ),

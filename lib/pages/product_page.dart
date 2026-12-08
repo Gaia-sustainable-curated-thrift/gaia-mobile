@@ -10,6 +10,8 @@ import '../services/user_session.dart';
 import 'product_search_page.dart';
 import 'product_listing_page.dart';
 import 'bag_actions.dart';
+import 'user/account_forms.dart';
+import 'user/account_sections.dart';
 import 'chat_room_page.dart';
 
 class ProductPage extends StatefulWidget {
@@ -431,25 +433,19 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   MaterialPageRoute<void>(
                     builder: (_) => ProductSearchPage(
                       initialQuery: value.trim(),
-                      onWishlist: unavailable,
+                      onWishlist: session == null
+                          ? unavailable
+                          : () => openWishlist(context),
                       onBag: unavailable,
                     ),
                   ),
                 );
                 if (mounted) _searchController.clear();
               },
-              onWishlist: unavailable,
+              onWishlist: session == null
+                  ? unavailable
+                  : () => openWishlist(context),
               onBag: () => openShoppingBag(context),
-              wishlistButton: UserScope.maybeOf(context) == null
-                  ? null
-                  : _SaveProductButton(
-                      productId: product.id,
-                      onSaved: () => setState(() {
-                        _details = (widget.api ?? ProductApi()).fetchProduct(
-                          product.id,
-                        );
-                      }),
-                    ),
             ),
             Center(
               child: ConstrainedBox(
@@ -527,8 +523,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         ),
                         const SizedBox(height: 8),
                         _SaveProductButton(
-                          productId: product.id,
-                          fullWidth: true,
+                          product: product,
                           onSaved: () => setState(() {
                             _details = (widget.api ?? ProductApi())
                                 .fetchProduct(product.id);
@@ -537,18 +532,15 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         const SizedBox(height: 4),
                         FutureBuilder<Product>(
                           future: _details,
-                          builder: (context, snapshot) => Text(
-                            snapshot.data?.wishlistCount == null
-                                ? '— people have saved this'
-                                : '${snapshot.data!.wishlistCount} people have saved this',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'PlusJakartaSans',
-                              fontSize: 12,
-                              height: 1.5,
-                              color: GaiaColors.green,
-                            ),
-                          ),
+                          builder: (context, snapshot) {
+                            final count = snapshot.data?.wishlistCount;
+                            if (count == null) return const SizedBox.shrink();
+                            return Text(
+                              '$count pengguna menyimpan produk ini',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            );
+                          },
                         ),
                         const SizedBox(height: 12),
                         ChatStartButton(productId: product.id),
@@ -701,8 +693,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                       ),
                                     ),
                                   );
-                                  if (mounted && changed == true)
+                                  if (mounted && changed == true) {
                                     Navigator.of(this.context).pop(true);
+                                  }
                                 },
                                 actionLabel: 'Add to bag',
                                 onAction: () => addProductToBag(context, other),
@@ -725,13 +718,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 }
 
 class _SaveProductButton extends StatefulWidget {
-  const _SaveProductButton({
-    required this.productId,
-    this.fullWidth = false,
-    this.onSaved,
-  });
-  final int productId;
-  final bool fullWidth;
+  const _SaveProductButton({required this.product, this.onSaved});
+  final Product product;
   final VoidCallback? onSaved;
 
   @override
@@ -739,33 +727,71 @@ class _SaveProductButton extends StatefulWidget {
 }
 
 class _SaveProductButtonState extends State<_SaveProductButton> {
+  String? _token;
+  Future<void>? _loading;
+  int? _favoriteId;
   bool _busy = false;
 
-  Future<void> _save() async {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     final session = UserScope.maybeOf(context);
-    if (session?.user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Masuk melalui tab Akun untuk menyimpan produk.'),
-        ),
-      );
-      return;
+    if (_token != session?.api.token) {
+      _token = session?.api.token;
+      _favoriteId = null;
+      final slug = widget.product.slug;
+      _loading = session == null || _token == null || slug == null
+          ? null
+          : _lookup(session, slug);
     }
+  }
+
+  Future<void> _lookup(UserSession session, String slug) async {
+    final token = session.api.token;
+    final favorite = await session.api.findFavorite(slug);
+    if (mounted && _token == token && session.api.token == token) {
+      setState(() => _favoriteId = favorite?.id);
+    }
+  }
+
+  Future<void> _toggle() async {
+    if (_busy) return;
+    final session = UserScope.maybeOf(context);
+    if (session == null) return;
     setState(() => _busy = true);
     try {
-      await session!.api.request(
-        'POST',
-        'wishlist/products/${widget.productId}/',
-      );
-      if (!mounted) return;
+      if (session.user == null) {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => const LoginPage(returnToPrevious: true),
+          ),
+        );
+        if (!mounted || session.user == null) return;
+        // Login may have completed before the inherited session rebuild.
+        final slug = widget.product.slug;
+        if (slug != null) {
+          setState(() {
+            _token = session.api.token;
+            _loading = _lookup(session, slug);
+          });
+          await _loading;
+        }
+      }
+      final token = session.api.token;
+      final previous = _favoriteId;
+      int? favoriteId;
+      if (previous == null) {
+        favoriteId = (await session.api.addFavorite(widget.product.id)).id;
+      } else {
+        await session.api.removeFavorite(previous);
+      }
+      if (!mounted || token != session.api.token) return;
+      setState(() => _favoriteId = favoriteId);
       widget.onSaved?.call();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Produk disimpan ke wishlist.')),
-      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.toString())));
+            .showSnackBar(SnackBar(content: Text('$error')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -773,18 +799,41 @@ class _SaveProductButtonState extends State<_SaveProductButton> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.fullWidth
-      ? GaiaButton(
-          label: _busy ? 'Saving...' : 'Save to wishlist',
-          leadingIcon: Icons.favorite_border,
-          onPressed: _busy ? null : _save,
-          backgroundColor: GaiaColors.green,
-        )
-      : IconButton(
-          tooltip: 'Simpan ke wishlist',
-          onPressed: _busy ? null : _save,
-          icon: const Icon(Icons.favorite_border),
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: _loading,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return OutlinedButton.icon(
+          icon: const Icon(Icons.refresh),
+          label: const Text('Coba lagi memuat favorit'),
+          onPressed: _busy
+              ? null
+              : () {
+                  final session = UserScope.maybeOf(context);
+                  final slug = widget.product.slug;
+                  if (session != null && slug != null) {
+                    setState(() => _loading = _lookup(session, slug));
+                  }
+                },
         );
+      }
+      final waiting = snapshot.connectionState == ConnectionState.waiting;
+      final saved = _favoriteId != null;
+      return OutlinedButton.icon(
+        label: Text(
+          waiting || _busy
+              ? 'Memuat wishlist?'
+              : saved
+              ? 'Hapus dari wishlist'
+              : 'Simpan ke wishlist',
+        ),
+        icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
+        onPressed: waiting || _busy || UserScope.maybeOf(context) == null
+            ? null
+            : _toggle,
+      );
+    },
+  );
 }
 
 class _ProductImage extends StatelessWidget {

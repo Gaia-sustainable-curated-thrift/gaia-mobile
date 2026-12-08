@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:gaia_mobile/models/user_profile.dart';
 import 'package:gaia_mobile/pages/account_page.dart';
 import 'package:gaia_mobile/pages/user/account_forms.dart';
+import 'package:gaia_mobile/pages/user/account_sections.dart';
 import 'package:gaia_mobile/services/user_api.dart';
 import 'package:gaia_mobile/services/user_session.dart';
 
@@ -33,6 +34,7 @@ Future<UserSession> openAccount(
   WidgetTester tester,
   Future<http.Response> Function(http.Request) handler, {
   bool signedIn = false,
+  Map<String, dynamic> initialProfile = profile,
 }) async {
   final session = UserSession(
     api: UserApi(
@@ -41,7 +43,7 @@ Future<UserSession> openAccount(
     ),
   );
   if (signedIn) {
-    session.user = const UserProfile(profile);
+    session.user = UserProfile(initialProfile);
     session.api.token = 'test-token';
   }
   addTearDown(session.dispose);
@@ -78,6 +80,124 @@ Future<void> fill(WidgetTester tester, String label, String value) async {
 }
 
 void main() {
+  testWidgets(
+    'account without password sends and confirms an email code in app',
+    (tester) async {
+      final calls = <String>[];
+      final session = await openAccount(
+        tester,
+        (request) async {
+          calls.add('${request.method} ${request.url.path}');
+          if (request.method == 'POST') {
+            return jsonResponse({'detail': 'Kode sudah dikirim.'});
+          }
+          expect(jsonDecode(request.body), {
+            'code': '000042',
+            'confirmation': 'DELETE',
+            'acknowledge': true,
+          });
+          return http.Response('', 204);
+        },
+        signedIn: true,
+        initialProfile: {
+          ...profile,
+          'has_password': false,
+          'email_verified': true,
+        },
+      );
+      await tapText(tester, 'Pengaturan akun');
+      await tapText(tester, 'Hapus akun');
+      expect(find.text('Password saat ini'), findsNothing);
+      await tapText(tester, 'Kirim kode ke email');
+      expect(find.text('Kode sudah dikirim.'), findsOneWidget);
+      await fill(tester, 'Kode email', '000042');
+      await fill(tester, 'Ketik DELETE', 'DELETE');
+      final acknowledgement = find.byType(CheckboxListTile);
+      await tester.ensureVisible(acknowledgement);
+      await tester.tap(acknowledgement);
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Hapus akun');
+      expect(calls, [
+        'POST /api/accounts/me/deletion-code/',
+        'DELETE /api/accounts/me/',
+      ]);
+      expect(session.user, isNull);
+    },
+  );
+
+  testWidgets('sold listings come from the account API and open in app', (
+    tester,
+  ) async {
+    final filters = <String?>[];
+    await openAccount(tester, (request) async {
+      expect(request.url.path, '/api/accounts/products/');
+      expect(request.headers['Authorization'], 'Token test-token');
+      final filter = request.url.queryParameters['status'];
+      filters.add(filter);
+      return jsonResponse({
+        'count': 1,
+        'results': [
+          {
+            'id': 7,
+            'title': filter == 'sold' ? 'Jaket lama' : 'Jaket baru',
+            'status': filter == 'sold' ? 'sold' : 'available',
+            'price': 40000,
+          },
+        ],
+      });
+    }, signedIn: true);
+    await tapText(tester, 'Produk saya');
+    expect(find.text('Jaket baru'), findsOneWidget);
+    await tapText(tester, 'Terjual');
+    await tapText(tester, 'Jaket lama');
+    expect(find.text('Produk terjual'), findsOneWidget);
+    expect(find.text('Rp40.000'), findsOneWidget);
+    expect(filters, [null, 'sold']);
+  });
+
+  testWidgets('opening wishlist as a guest continues there after login', (
+    tester,
+  ) async {
+    final session = UserSession(
+      api: UserApi(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/login/')) {
+            return jsonResponse({'token': 'test-token', 'user': profile});
+          }
+          expect(request.url.path, '/api/accounts/wishlist/');
+          expect(request.headers['Authorization'], 'Token test-token');
+          return jsonResponse({'count': 0, 'results': []});
+        }),
+      ),
+    );
+    addTearDown(session.dispose);
+    await tester.pumpWidget(
+      UserScope(
+        session: session,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ListView(
+                children: [
+                  TextButton(
+                    onPressed: () => openWishlist(context),
+                    child: const Text('Buka wishlist'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tapText(tester, 'Buka wishlist');
+    await fill(tester, 'Email atau username', 'buyer');
+    await fill(tester, 'Password', 'password-contoh');
+    await tapText(tester, 'Masuk');
+    expect(find.byType(WishlistPage), findsOneWidget);
+    expect(find.text('Belum ada favorit'), findsOneWidget);
+  });
+
   testWidgets(
     'login validates input, reports server errors, and opens real account',
     (tester) async {
