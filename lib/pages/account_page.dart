@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../design_system/gaia_design.dart';
 import '../services/user_session.dart';
-
+import 'review_page.dart';
+import 'user/account_activity.dart';
 import 'user/account_forms.dart';
 import 'user/account_sections.dart';
 import 'user/user_page.dart';
-import 'transaction_page.dart';
-import 'review_page.dart';
 
 class AccountPage extends StatelessWidget {
   const AccountPage({super.key});
@@ -14,117 +14,141 @@ class AccountPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = UserScope.of(context).user;
+    final text = Theme.of(context).textTheme;
     return UserPage(
       children: [
-        UserAvatar(url: user?.text('avatar_url') ?? ''),
-        const SizedBox(height: 16),
-        Text(
-          user == null ? 'Ruang preloved kamu' : 'Halo, ${user.displayName}',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 8),
-        const Text('Kelola profil dan simpan barang favoritmu di Gaia.'),
-        const SizedBox(height: 20),
         if (user == null)
-          FilledButton(
-            onPressed: () => openUserPage(context, const LoginPage()),
-            child: const Text('Masuk'),
-          ),
-        if (user == null)
-          OutlinedButton(
-            onPressed: () => openUserPage(context, const RegisterPage()),
-            child: const Text('Buat akun'),
-          ),
-        const SizedBox(height: 24),
-        Text(
-          user == null
-              ? 'Masuk untuk mengelola akun dan wishlist.'
-              : 'Akun Gaia kamu',
-        ),
-        const SizedBox(height: 8),
-        if (user != null)
-          Card(
-            child: Column(
-              children: [
-                _menu(
-                  context,
-                  Icons.person_outline,
-                  'Profil saya',
-                  'Identitas dan informasi kontak',
-                  const ProfilePage(),
+          AccountPanel(
+            children: [
+              Image.asset(
+                'assets/branding/gaia-emblem.png',
+                alignment: Alignment.centerLeft,
+                height: 54,
+                excludeFromSemantics: true,
+              ),
+              const SizedBox(height: 14),
+              const AccountHeading('Akun Gaia'),
+              const SizedBox(height: 6),
+              const Text(
+                'Masuk untuk mengelola profil, pesanan, dan wishlist.',
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: () => openUserPage(context, const LoginPage()),
+                child: const Text('Masuk'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => openUserPage(context, const RegisterPage()),
+                child: const Text('Buat akun'),
+              ),
+            ],
+          )
+        else ...[
+          AccountPanel(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: GaiaColors.greenLight,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                _menu(
-                  context,
-                  Icons.favorite_border,
-                  'Wishlist',
-                  'Koleksi produk favorit',
-                  const WishlistPage(),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      UserAvatar(
+                        url: user.text('avatar_url'),
+                        name: user.displayName,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AccountHeading('Halo, ${user.displayName}'),
+                            if (user.text('email').isNotEmpty)
+                              Text(user.text('email'), style: text.bodySmall),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                _menu(
-                  context,
-                  Icons.security_outlined,
-                  'Pengaturan akun',
-                  'Email, password, dan keamanan',
-                  const AccountSettingsPage(),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              _entry(
+                context,
+                Icons.person_outline,
+                'Profil saya',
+                const ProfilePage(),
+              ),
+              const Divider(height: 1),
+              _entry(
+                context,
+                Icons.favorite_border,
+                'Wishlist',
+                const WishlistPage(),
+              ),
+              const Divider(height: 1),
+              _entry(
+                context,
+                Icons.shield_outlined,
+                'Pengaturan akun',
+                const AccountSettingsPage(),
+              ),
+            ],
           ),
+        ],
         const SizedBox(height: 16),
-        ListTile(
-          leading: const Icon(Icons.receipt_long_outlined),
-          title: const Text('Transaksi'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => const Scaffold(
-                appBar: _ModuleAppBar(title: 'Transaksi GAIA'),
-                body: TransactionPage(),
+        AccountPanel(
+          children: [
+            if (user != null) ...[
+              _entry(
+                context,
+                Icons.checkroom_outlined,
+                'Produk saya',
+                const MyListingsPage(),
               ),
+              const Divider(height: 1),
+            ],
+            _entry(
+              context,
+              Icons.receipt_long_outlined,
+              'Transaksi',
+              const AccountOrdersPage(),
             ),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.star_outline),
-          title: const Text('Review & Rating'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => const Scaffold(
-                appBar: _ModuleAppBar(title: 'Review & Rating GAIA'),
-                body: ReviewPage(),
-              ),
+            const Divider(height: 1),
+            _entry(
+              context,
+              Icons.star_outline,
+              'Review & Rating',
+              const _ReviewsPage(),
             ),
-          ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _menu(
+  Widget _entry(
     BuildContext context,
     IconData icon,
-    String title,
-    String subtitle,
+    String label,
     Widget page,
-  ) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => openUserPage(context, page),
-    );
-  }
+  ) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+    leading: Icon(icon, color: GaiaColors.greenDark),
+    title: Text(label),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => openUserPage(context, page),
+  );
 }
 
-class _ModuleAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _ModuleAppBar({required this.title});
-  final String title;
+class _ReviewsPage extends StatelessWidget {
+  const _ReviewsPage();
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-  @override
-  Widget build(BuildContext context) => AppBar(title: Text(title));
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Review & Rating GAIA')),
+    body: const ReviewPage(),
+  );
 }

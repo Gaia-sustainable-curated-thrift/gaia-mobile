@@ -20,10 +20,18 @@ class UserSession extends ChangeNotifier {
     final generation = ++_generation;
     final response = await api.request('POST', '$action/', fields);
     if (generation != _generation) return null;
-    api.token = response['token'] as String;
-    user = UserProfile(response['user'] as Map<String, dynamic>);
+    final token = response['token'];
+    final profile = response['user'];
+    if (token is! String || token.isEmpty || profile is! Map<String, dynamic>) {
+      throw const UserApiException(
+        'Respons login Gaia tidak lengkap. Coba lagi.',
+      );
+    }
+    api.token = token;
+    user = UserProfile(profile);
     notifyListeners();
-    return response['warning'] as String?;
+    final warning = response['warning'];
+    return warning is String ? warning : null;
   }
 
   Future<void> refreshProfile() async {

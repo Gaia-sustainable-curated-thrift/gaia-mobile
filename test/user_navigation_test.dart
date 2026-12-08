@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:gaia_mobile/models/user_profile.dart';
 import 'package:gaia_mobile/pages/account_page.dart';
 import 'package:gaia_mobile/pages/user/account_forms.dart';
+import 'package:gaia_mobile/pages/user/account_sections.dart';
 import 'package:gaia_mobile/services/user_api.dart';
 import 'package:gaia_mobile/services/user_session.dart';
 
@@ -78,6 +79,49 @@ Future<void> fill(WidgetTester tester, String label, String value) async {
 }
 
 void main() {
+  testWidgets('opening wishlist as a guest continues there after login', (
+    tester,
+  ) async {
+    final session = UserSession(
+      api: UserApi(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/login/')) {
+            return jsonResponse({'token': 'test-token', 'user': profile});
+          }
+          expect(request.url.path, '/api/accounts/wishlist/');
+          expect(request.headers['Authorization'], 'Token test-token');
+          return jsonResponse({'count': 0, 'results': []});
+        }),
+      ),
+    );
+    addTearDown(session.dispose);
+    await tester.pumpWidget(
+      UserScope(
+        session: session,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ListView(
+                children: [
+                  TextButton(
+                    onPressed: () => openWishlist(context),
+                    child: const Text('Buka wishlist'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tapText(tester, 'Buka wishlist');
+    await fill(tester, 'Email atau username', 'buyer');
+    await fill(tester, 'Password', 'password-contoh');
+    await tapText(tester, 'Masuk');
+    expect(find.byType(WishlistPage), findsOneWidget);
+    expect(find.text('Belum ada favorit'), findsOneWidget);
+  });
+
   testWidgets(
     'login validates input, reports server errors, and opens real account',
     (tester) async {

@@ -9,6 +9,62 @@ import 'package:gaia_mobile/services/user_api.dart';
 import 'package:gaia_mobile/services/user_session.dart';
 
 void main() {
+  test(
+    'favorite lookup follows pages and returns the wishlist item id',
+    () async {
+      final pages = <String?>[];
+      final api = UserApi(
+        client: MockClient((request) async {
+          final page = request.url.queryParameters['page'];
+          expect(request.headers['Authorization'], 'Token test-token');
+          if (request.method == 'DELETE') {
+            expect(request.url.path, '/api/accounts/wishlist/19/');
+            return http.Response('', 204);
+          }
+          pages.add(page);
+          return http.Response(
+            jsonEncode({
+              'count': 2,
+              'next': page == '1' ? 'https://gaia.test/?page=2' : null,
+              'results': [
+                {
+                  'id': page == '1' ? 18 : 19,
+                  'product_key': page == '1' ? 'wool-coat' : 'vintage-jacket',
+                  'title': 'Preloved',
+                  'condition': 'Good',
+                  'price': 1000,
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      )..token = 'test-token';
+      addTearDown(api.close);
+      final favorite = await api.findFavorite('vintage-jacket');
+      expect(favorite?.id, 19);
+      expect(pages, ['1', '2']);
+      await api.removeFavorite(favorite!.id);
+    },
+  );
+
+  test('malformed login response leaves both token and user empty', () async {
+    final session = UserSession(
+      api: UserApi(
+        client: MockClient(
+          (_) async => http.Response('{"token":"test-token","user":null}', 200),
+        ),
+      ),
+    );
+    addTearDown(session.dispose);
+    await expectLater(
+      session.authenticate('login', {}),
+      throwsA(isA<UserApiException>()),
+    );
+    expect(session.api.token, isNull);
+    expect(session.user, isNull);
+  });
+
   test('late profile response cannot restore a logged-out session', () async {
     final response = Completer<http.Response>();
     final session = UserSession(

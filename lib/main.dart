@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'pages/product_home_page.dart';
 import 'pages/chat_page.dart';
 import 'pages/account_page.dart';
+import 'pages/user/account_sections.dart';
 import 'pages/product_listing_page.dart';
 import 'design_system/gaia_design.dart';
 import 'services/user_session.dart';
@@ -112,7 +113,7 @@ class _MainPageState extends State<MainPage> {
         ),
         4 => const AccountPage(),
         _ => ProductHomePage(
-          onWishlist: () => widget.selected.value = 4,
+          onWishlist: () => openWishlist(context),
           onBag: () => openShoppingBag(context),
         ),
       },

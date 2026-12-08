@@ -41,7 +41,8 @@ Fitur terhubung:
 
 - Registrasi dan login menggunakan email atau username; validasi mengikuti form Django web.
 - Melihat dan mengedit profil, termasuk foto dari galeri (JPG, PNG, atau WebP hingga 2 MB). Email tetap hanya bisa dibaca.
-- Menyimpan produk dari ikon hati di detail produk; melihat wishlist dengan pagination 12 item, menghapus, dan undo.
+- Membuka wishlist dari katalog atau Akun. Detail produk menampilkan status favorit dan menyediakan simpan/hapus. Wishlist memakai pagination 12 item, tautan detail produk, dan undo.
+- Bagian Aktivitas saya di profil membuka pesanan melalui modul Transaksi dan listing aktif melalui katalog Product. Riwayat listing terjual tetap tersedia di Gaia web.
 - Mengirim ulang verifikasi email dan memperbarui status verifikasi.
 - Ganti password, meminta reset melalui email, logout dengan konfirmasi, serta hapus akun lokal dengan password, frasa `DELETE`, dan persetujuan. Backend menolak penghapusan saat ada pesanan aktif.
 - Error jaringan, validasi backend, loading, dan sesi dicabut ditampilkan pada UI. Halaman privat memerlukan login.
