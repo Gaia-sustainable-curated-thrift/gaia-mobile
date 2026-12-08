@@ -45,7 +45,9 @@ class _ProductPageState extends State<ProductPage> {
 
   Future<void> _retry() async {
     final request = _api.fetchProducts();
-    setState(() => _productsFuture = request);
+    setState(() {
+      _productsFuture = request;
+    });
     try {
       await request;
     } catch (_) {
@@ -232,6 +234,7 @@ class _ProductPageState extends State<ProductPage> {
                       },
                     ),
                   ),
+                const SliverToBoxAdapter(child: GaiaBottomScrollSpace()),
               ],
             ),
           ),
@@ -633,6 +636,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           );
                         },
                       ),
+                      const GaiaBottomScrollSpace(),
                     ],
                   ),
                 ),

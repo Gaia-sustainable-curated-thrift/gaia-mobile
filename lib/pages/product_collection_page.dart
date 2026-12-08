@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_price_condition_filter.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/product_api.dart';
@@ -34,6 +35,7 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
   static const categories = ['Tops', 'Bottoms', 'Bags', 'Shoes'];
   late Future<List<Product>> _future;
   late int _selected;
+  GaiaPriceConditionValue _filters = const GaiaPriceConditionValue();
   final _searchController = TextEditingController();
 
   @override
@@ -114,6 +116,11 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                           ),
                         ],
                         const SizedBox(height: 24),
+                        GaiaPriceConditionFilter(
+                          onChanged: (filters) =>
+                              setState(() => _filters = filters),
+                        ),
+                        const SizedBox(height: 24),
                         FutureBuilder<List<Product>>(
                           future: _future,
                           builder: (context, snapshot) {
@@ -128,11 +135,10 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                 children: [
                                   const Text('Produk belum bisa dimuat.'),
                                   TextButton(
-                                    onPressed: () => setState(
-                                      () =>
-                                          _future = (widget.api ?? ProductApi())
-                                              .fetchProducts(),
-                                    ),
+                                    onPressed: () => setState(() {
+                                      _future = (widget.api ?? ProductApi())
+                                          .fetchProducts();
+                                    }),
                                     child: const Text('Coba lagi'),
                                   ),
                                 ],
@@ -155,7 +161,7 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                 'Kategori Women dan Men belum tersedia dari server. Produk tidak dapat dipisahkan dengan akurat.',
                               );
                             }
-                            final products = widget.department == null
+                            final collection = widget.department == null
                                 ? all
                                 : all
                                       .where(
@@ -168,6 +174,19 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                                     .toLowerCase(),
                                       )
                                       .toList();
+                            final products = collection
+                                .where(
+                                  (product) =>
+                                      (_filters.minimum == null ||
+                                          product.price >= _filters.minimum!) &&
+                                      (_filters.maximum == null ||
+                                          product.price <= _filters.maximum!) &&
+                                      (_filters.conditions.isEmpty ||
+                                          _filters.conditions.contains(
+                                            product.condition.toLowerCase(),
+                                          )),
+                                )
+                                .toList();
                             if (products.isEmpty) {
                               return const Text(
                                 'Belum ada produk untuk kategori ini.',
@@ -213,6 +232,7 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                             );
                           },
                         ),
+                        const GaiaBottomScrollSpace(),
                       ],
                     ),
                   ),

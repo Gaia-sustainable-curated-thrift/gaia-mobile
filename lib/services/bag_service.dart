@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/product.dart';
 import 'product_api.dart';
 import 'user_session.dart';
+
+class BagException implements Exception {
+  const BagException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
 
 /// Guest IDs stay on this device. Account items are authoritative on the server.
 class BagService extends ChangeNotifier {
@@ -80,21 +88,35 @@ class BagService extends ChangeNotifier {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
-    final response = await http.Response.fromStream(await _client.send(request))
-        .timeout(const Duration(seconds: 20));
+    late http.Response response;
+    try {
+      response = await http.Response.fromStream(await _client.send(request))
+          .timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw const BagException('Server terlalu lama merespons. Coba lagi.');
+    } on http.ClientException {
+      throw const BagException(
+        'Tidak bisa terhubung ke keranjang. Periksa koneksi internet.',
+      );
+    }
     dynamic data;
     try {
       data = response.bodyBytes.isEmpty
           ? null
           : jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
-      throw Exception('API keranjang belum tersedia di server.');
+      throw const BagException('API keranjang belum tersedia di server.');
+    }
+    if (response.statusCode == 401) {
+      throw const BagException(
+        'Sesi login tidak berlaku. Silakan login kembali.',
+      );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(
-        data is Map
-            ? data['detail'] ?? 'Keranjang gagal diperbarui.'
-            : 'Keranjang gagal diperbarui.',
+      throw BagException(
+        data is Map && data['detail'] != null
+            ? '${data['detail']}'
+            : 'Keranjang gagal diperbarui (${response.statusCode}).',
       );
     }
     if (session.api.token != token) {

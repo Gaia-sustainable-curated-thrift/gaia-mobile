@@ -137,10 +137,10 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                             children: [
                               const Text('Produk belum bisa dimuat.'),
                               TextButton(
-                                onPressed: () => setState(
-                                  () => _products = (widget.api ?? ProductApi())
-                                      .fetchProducts(),
-                                ),
+                                onPressed: () => setState(() {
+                                  _products = (widget.api ?? ProductApi())
+                                      .fetchProducts();
+                                }),
                                 child: const Text('Coba lagi'),
                               ),
                             ],
@@ -234,6 +234,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                                   );
                                 },
                               ),
+                            const GaiaBottomScrollSpace(),
                           ],
                         );
                       },

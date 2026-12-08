@@ -5,14 +5,28 @@ import '../models/product.dart';
 import '../services/bag_service.dart';
 import 'shopping_bag_page.dart';
 
+final _openBagRoutes = Expando<ModalBottomSheetRoute<void>>();
+
 void openShoppingBag(BuildContext context) {
-  showModalBottomSheet<void>(
-    context: context,
+  final navigator = Navigator.of(context);
+  final active = _openBagRoutes[navigator];
+  if (active != null && active.isActive) {
+    if (active.isCurrent) navigator.pop();
+    return;
+  }
+  final route = ModalBottomSheetRoute<void>(
+    builder: (_) => const ShoppingBagPage(),
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black54,
-    builder: (_) => const ShoppingBagPage(),
+    modalBarrierColor: Colors.black54,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
   );
+  _openBagRoutes[navigator] = route;
+  navigator.push(route).whenComplete(() {
+    if (identical(_openBagRoutes[navigator], route)) {
+      _openBagRoutes[navigator] = null;
+    }
+  });
 }
 
 Future<void> addProductToBag(BuildContext context, Product product) async {

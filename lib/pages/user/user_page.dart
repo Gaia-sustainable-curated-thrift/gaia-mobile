@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/user_session.dart';
+import '../../design_system/gaia_design.dart';
 
 void openUserPage(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -79,6 +80,7 @@ class UserPage extends StatelessWidget {
                 ),
               ] else
                 ...children,
+              const GaiaBottomScrollSpace(),
             ],
           ),
         ),

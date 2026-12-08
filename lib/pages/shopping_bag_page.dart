@@ -17,6 +17,7 @@ class ShoppingBagPage extends StatefulWidget {
 class _ShoppingBagPageState extends State<ShoppingBagPage> {
   Future<List<Product>>? _items;
   bool _busy = false;
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void didChangeDependencies() {
@@ -27,18 +28,26 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
 
   void _reload() {
     final bag = BagScope.maybeOf(context);
-    if (bag != null) setState(() => _items = bag.refresh());
+    if (bag != null) {
+      setState(() {
+        _items = bag.refresh();
+      });
+    }
   }
 
   Future<void> _remove(Product product) async {
     setState(() => _busy = true);
     try {
       await BagScope.maybeOf(context)!.remove(product);
-      if (mounted) _reload();
+      if (mounted) {
+        _reload();
+        showGaiaBagToast(context, 'Removed “${product.title}” from bag');
+      }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$error')));
+        _messengerKey.currentState?.showSnackBar(
+          SnackBar(content: Text('$error')),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -78,147 +87,157 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
       color: GaiaColors.greenLight,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       clipBehavior: Clip.antiAlias,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          child: FutureBuilder<List<Product>>(
-            future: _items,
-            builder: (context, snapshot) {
-              final items = snapshot.data ?? [];
-              final warning = BagScope.maybeOf(context)?.mergeWarning;
-              final total = items.fold<int>(0, (sum, p) => sum + p.price);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: GaiaColors.greenActive,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 50,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Shopping Bag (${items.length})',
-                            style: GaiaText.heading,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          tooltip: 'Close bag',
-                          icon: const Icon(
-                            Icons.close,
-                            color: GaiaColors.greenDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: Builder(
-                      builder: (context) {
-                        if (snapshot.connectionState != ConnectionState.done) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        }
-                        if (snapshot.hasError) {
-                          return Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${snapshot.error}',
-                                  textAlign: TextAlign.center,
-                                ),
-                                TextButton(
-                                  onPressed: _reload,
-                                  child: const Text('Coba lagi'),
-                                ),
-                              ],
-                            ),
-                          );
-                        }
-                        if (items.isEmpty) {
-                          return Center(
-                            child: Text(
-                              warning == null
-                                  ? 'Your bag is empty.'
-                                  : '$warning\n\nYour bag is empty.',
-                              textAlign: TextAlign.center,
-                            ),
-                          );
-                        }
-                        return ListView.separated(
-                          padding: EdgeInsets.zero,
-                          itemCount: items.length + (warning == null ? 0 : 1),
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 24),
-                          itemBuilder: (context, index) {
-                            if (warning != null && index == 0) {
-                              return Text(
-                                warning,
-                                style: const TextStyle(color: GaiaColors.red),
-                              );
-                            }
-                            final item =
-                                items[index - (warning == null ? 0 : 1)];
-                            return _itemRow(item);
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
+      child: ScaffoldMessenger(
+        key: _messengerKey,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: FutureBuilder<List<Product>>(
+                future: _items,
+                builder: (context, snapshot) {
+                  final items = snapshot.data ?? [];
+                  final warning = BagScope.maybeOf(context)?.mergeWarning;
+                  final total = items.fold<int>(0, (sum, p) => sum + p.price);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: GaiaColors.greenActive,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height: 50,
+                        child: Row(
                           children: [
-                            Text(
-                              'Subtotal',
-                              style: GaiaText.body.copyWith(
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Text(
+                                'Shopping Bag (${items.length})',
+                                style: GaiaText.heading,
                               ),
                             ),
-                            const Text(
-                              'Shipping and taxes calculated at checkout.',
-                              style: TextStyle(
-                                fontFamily: 'PlusJakartaSans',
-                                fontSize: 8,
+                            IconButton(
+                              onPressed: () => Navigator.pop(context),
+                              tooltip: 'Close bag',
+                              icon: const Icon(
+                                Icons.close,
                                 color: GaiaColors.greenDark,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Text(
-                        _rupiah(total),
-                        style: GaiaText.body.copyWith(
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(height: 16),
+                      Expanded(
+                        child: Builder(
+                          builder: (context) {
+                            if (snapshot.connectionState !=
+                                ConnectionState.done) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            if (snapshot.hasError) {
+                              return Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '${snapshot.error}',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    TextButton(
+                                      onPressed: _reload,
+                                      child: const Text('Coba lagi'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+                            if (items.isEmpty) {
+                              return Center(
+                                child: Text(
+                                  warning == null
+                                      ? 'Your bag is empty.'
+                                      : '$warning\n\nYour bag is empty.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              );
+                            }
+                            return ListView.separated(
+                              padding: EdgeInsets.zero,
+                              itemCount:
+                                  items.length + (warning == null ? 0 : 1),
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 24),
+                              itemBuilder: (context, index) {
+                                if (warning != null && index == 0) {
+                                  return Text(
+                                    warning,
+                                    style: const TextStyle(
+                                      color: GaiaColors.red,
+                                    ),
+                                  );
+                                }
+                                final item =
+                                    items[index - (warning == null ? 0 : 1)];
+                                return _itemRow(item);
+                              },
+                            );
+                          },
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Subtotal',
+                                  style: GaiaText.body.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const Text(
+                                  'Shipping and taxes calculated at checkout.',
+                                  style: TextStyle(
+                                    fontFamily: 'PlusJakartaSans',
+                                    fontSize: 8,
+                                    color: GaiaColors.greenDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            _rupiah(total),
+                            style: GaiaText.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      GaiaButton(
+                        label: 'Checkout',
+                        onPressed: _busy || items.isEmpty ? null : _checkout,
+                      ),
                     ],
-                  ),
-                  const SizedBox(height: 12),
-                  GaiaButton(
-                    label: 'Checkout',
-                    onPressed: _busy || items.isEmpty ? null : _checkout,
-                  ),
-                ],
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),

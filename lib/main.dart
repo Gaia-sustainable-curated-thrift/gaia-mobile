@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'pages/product_home_page.dart';
-import 'pages/transaction_page.dart';
 import 'pages/chat_page.dart';
 import 'pages/account_page.dart';
-import 'pages/review_page.dart';
+import 'pages/product_listing_page.dart';
+import 'design_system/gaia_design.dart';
 import 'services/user_session.dart';
 import 'services/bag_service.dart';
 import 'pages/bag_actions.dart';
@@ -23,11 +23,15 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   final UserSession _session = UserSession();
   late final BagService _bag = BagService(_session);
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final ValueNotifier<int> _selected = ValueNotifier(0);
+  final _listingKey = GlobalKey<ProductListingPageState>();
 
   @override
   void dispose() {
     _bag.dispose();
     _session.dispose();
+    _selected.dispose();
     super.dispose();
   }
 
@@ -39,12 +43,39 @@ class _MyAppState extends State<MyApp> {
         bag: _bag,
         child: MaterialApp(
           title: 'GAIA Mobile',
+          navigatorKey: _navigatorKey,
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
             useMaterial3: true,
           ),
-          home: const MainPage(),
+          builder: (context, child) => Scaffold(
+            backgroundColor: GaiaColors.greenLight,
+            extendBody: true,
+            body: child ?? const SizedBox.shrink(),
+            bottomNavigationBar: ValueListenableBuilder<int>(
+              valueListenable: _selected,
+              builder: (context, selected, _) => GaiaBottomNavigation(
+                selected: selected,
+                onTap: (index) async {
+                  final navigator = _navigatorKey.currentState;
+                  if (navigator == null) return;
+                  if (index == 3) {
+                    openShoppingBag(navigator.context);
+                    return;
+                  }
+                  if (_selected.value == 2 && index != 2) {
+                    final leave =
+                        await _listingKey.currentState?.confirmLeave() ?? true;
+                    if (!leave || !mounted) return;
+                  }
+                  navigator.popUntil((route) => route.isFirst);
+                  _selected.value = index;
+                },
+              ),
+            ),
+          ),
+          home: MainPage(selected: _selected, listingKey: _listingKey),
         ),
       ),
     );
@@ -52,78 +83,41 @@ class _MyAppState extends State<MyApp> {
 }
 
 class MainPage extends StatefulWidget {
-  const MainPage({super.key});
+  const MainPage({super.key, required this.selected, required this.listingKey});
+  final ValueNotifier<int> selected;
+  final GlobalKey<ProductListingPageState> listingKey;
 
   @override
   State<MainPage> createState() => _MainPageState();
 }
 
 class _MainPageState extends State<MainPage> {
-  int _selectedIndex = 0;
-
-  final List<String> _titles = const [
-    'Produk GAIA',
-    'Transaksi GAIA',
-    'Chat GAIA',
-    'Akun GAIA',
-    'Review & Rating GAIA',
-  ];
-
-  void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
-  }
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: _selectedIndex == 0
-          ? null
-          : AppBar(
-              title: Text(_titles[_selectedIndex]),
-              backgroundColor: Colors.green,
-              foregroundColor: Colors.white,
-            ),
-      body: [
-        ProductHomePage(
-          onWishlist: () => _onItemTapped(3),
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: widget.selected,
+    builder: (context, selected, _) => Scaffold(
+      appBar: selected == 1 || selected == 4
+          ? AppBar(
+              leading: IconButton(
+                tooltip: 'Back',
+                onPressed: () => widget.selected.value = 0,
+                icon: const Icon(Icons.arrow_back),
+              ),
+              title: Text(selected == 1 ? 'Chat GAIA' : 'Akun GAIA'),
+            )
+          : null,
+      body: switch (selected) {
+        1 => const ChatPage(),
+        2 => ProductListingPage(
+          key: widget.listingKey,
+          onBack: () => widget.selected.value = 0,
+        ),
+        4 => const AccountPage(),
+        _ => ProductHomePage(
+          onWishlist: () => widget.selected.value = 4,
           onBag: () => openShoppingBag(context),
         ),
-        const TransactionPage(),
-        const ChatPage(),
-        const AccountPage(),
-        const ReviewPage(),
-      ][_selectedIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: Colors.green,
-        unselectedItemColor: Colors.grey,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_bag_outlined),
-            label: 'Produk',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long_outlined),
-            label: 'Transaksi',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_outline),
-            label: 'Chat',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            label: 'Akun',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.star_outline),
-            label: 'Review',
-          ),
-        ],
-      ),
-    );
-  }
+      },
+    ),
+  );
 }

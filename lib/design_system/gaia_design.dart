@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 abstract final class GaiaColors {
@@ -9,6 +11,14 @@ abstract final class GaiaColors {
   static const red = Color(0xFF740F35);
   static const redLight = Color(0xFFF1E7EB);
   static const dark = Color(0xFF252710);
+}
+
+/// Space at the end of scrolling content so the floating bar does not cover it.
+class GaiaBottomScrollSpace extends StatelessWidget {
+  const GaiaBottomScrollSpace({super.key});
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(height: 96 + MediaQuery.viewPaddingOf(context).bottom);
 }
 
 abstract final class GaiaText {
@@ -32,6 +42,52 @@ abstract final class GaiaText {
     fontWeight: FontWeight.w600,
   );
 }
+
+Future<bool> showGaiaConfirmation(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = 'Cancel',
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: GaiaColors.greenLight,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(title, style: GaiaText.heading.copyWith(fontSize: 24)),
+        content: Text(message, style: GaiaText.body.copyWith(fontSize: 14)),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    foregroundColor: GaiaColors.greenDark,
+                    side: const BorderSide(color: GaiaColors.greenDark),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(cancelLabel, style: GaiaText.button),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GaiaButton(
+                  label: confirmLabel,
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 class GaiaButton extends StatelessWidget {
   const GaiaButton({
@@ -206,18 +262,101 @@ class GaiaNavBar extends StatelessWidget {
             ),
           ),
         ),
-        wishlistButton ??
-            IconButton(
-              onPressed: onWishlist,
-              tooltip: 'Wishlist',
-              icon: const Icon(Icons.favorite_border),
-            ),
-        IconButton(
-          onPressed: onBag,
-          tooltip: 'Shopping bag',
-          icon: const Icon(Icons.shopping_bag_outlined),
-        ),
       ],
+    ),
+  );
+}
+
+class GaiaBottomNavigation extends StatelessWidget {
+  const GaiaBottomNavigation({
+    super.key,
+    required this.selected,
+    required this.onTap,
+  });
+  final int selected;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 430),
+          child: SizedBox(
+            height: 52,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: GaiaColors.greenDark,
+                    borderRadius: BorderRadius.circular(40),
+                  ),
+                  child: Row(
+                    children: [
+                      _item(0, Icons.home_outlined, 'Home'),
+                      _item(1, Icons.chat_bubble_outline, 'Chat'),
+                      const Expanded(child: SizedBox()),
+                      _item(3, Icons.shopping_bag_outlined, 'Shopping bag'),
+                      _item(4, Icons.person_outline, 'Account'),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  top: -13,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Material(
+                      shape: const CircleBorder(
+                        side: BorderSide(color: GaiaColors.greenDark, width: 4),
+                      ),
+                      color: GaiaColors.greenActive,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => onTap(2),
+                        child: const SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Icon(
+                            Icons.add,
+                            color: GaiaColors.greenDark,
+                            size: 32,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _item(int index, IconData icon, String label) => Expanded(
+    child: Center(
+      child: Semantics(
+        label: label,
+        button: true,
+        selected: selected == index,
+        child: IconButton(
+          onPressed: () => onTap(index),
+          style: IconButton.styleFrom(
+            backgroundColor: selected == index
+                ? const Color(0xFF606429)
+                : Colors.transparent,
+            foregroundColor: GaiaColors.greenLight,
+          ),
+          icon: Icon(icon, size: 28),
+        ),
+      ),
     ),
   );
 }
@@ -320,42 +459,139 @@ class GaiaProductCard extends StatelessWidget {
   );
 }
 
-/// Show only after the server confirms that the product is in the bag.
+class _BagToastEntry {
+  _BagToastEntry(this.entry);
+  final OverlayEntry entry;
+
+  void remove() {
+    entry.remove();
+    entry.dispose();
+  }
+}
+
+class _ToastLifetime extends StatefulWidget {
+  const _ToastLifetime({required this.onExpire, required this.child});
+  final VoidCallback onExpire;
+  final Widget child;
+
+  @override
+  State<_ToastLifetime> createState() => _ToastLifetimeState();
+}
+
+class _ToastLifetimeState extends State<_ToastLifetime> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 4), widget.onExpire);
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+final _bagToasts = Expando<_BagToastEntry>();
+
+/// Displays above both page content and the shopping-bag sheet.
+void showGaiaBagToast(
+  BuildContext context,
+  String message, {
+  VoidCallback? onBag,
+  bool belowSearchBar = false,
+}) {
+  final overlay = Overlay.of(context, rootOverlay: true);
+  _bagToasts[overlay]?.remove();
+  final top =
+      MediaQuery.viewPaddingOf(overlay.context).top +
+      (belowSearchBar ? 72 : 12);
+  late final _BagToastEntry toast;
+  void dismiss() {
+    if (identical(_bagToasts[overlay], toast)) {
+      _bagToasts[overlay] = null;
+      toast.remove();
+    }
+  }
+
+  final entry = OverlayEntry(
+    builder: (_) => _ToastLifetime(
+      onExpire: dismiss,
+      child: Positioned(
+        top: top,
+        left: 16,
+        right: 16,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 358),
+            child: Material(
+              color: GaiaColors.greenLight,
+              elevation: 4,
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: GaiaText.button.copyWith(
+                          color: GaiaColors.greenDark,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: onBag == null
+                          ? null
+                          : () {
+                              dismiss();
+                              onBag();
+                            },
+                      tooltip: 'Shopping bag',
+                      padding: const EdgeInsets.all(4.8),
+                      constraints: const BoxConstraints(
+                        minWidth: 29,
+                        minHeight: 29,
+                      ),
+                      icon: const Icon(
+                        Icons.shopping_bag_outlined,
+                        size: 20,
+                        color: GaiaColors.greenDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  toast = _BagToastEntry(entry);
+  _bagToasts[overlay] = toast;
+  overlay.insert(entry);
+}
+
+/// Show only after the product has actually been added.
 void showGaiaAddedToBag(
   BuildContext context,
   String productName, {
   VoidCallback? onBag,
 }) {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
-    SnackBar(
-      behavior: SnackBarBehavior.floating,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      backgroundColor: GaiaColors.greenLight,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      content: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Added “$productName” to bag',
-              style: GaiaText.button.copyWith(color: GaiaColors.greenDark),
-            ),
-          ),
-          IconButton(
-            onPressed: onBag,
-            tooltip: 'Shopping bag',
-            padding: const EdgeInsets.all(4.8),
-            constraints: const BoxConstraints(minWidth: 29, minHeight: 29),
-            icon: const Icon(
-              Icons.shopping_bag_outlined,
-              size: 20,
-              color: GaiaColors.greenDark,
-            ),
-          ),
-        ],
-      ),
-    ),
+  showGaiaBagToast(
+    context,
+    'Added “$productName” to bag',
+    onBag: onBag,
+    belowSearchBar: true,
   );
 }
 

@@ -13,6 +13,7 @@ class Product {
     this.sellerAverageRating,
     this.sellerReviewCount,
     this.wishlistCount,
+    this.categoryId,
   });
 
   final int id;
@@ -28,6 +29,7 @@ class Product {
   final double? sellerAverageRating;
   final int? sellerReviewCount;
   final int? wishlistCount;
+  final int? categoryId;
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
     id: json['id'] as int,
@@ -43,5 +45,6 @@ class Product {
     sellerAverageRating: (json['seller_average_rating'] as num?)?.toDouble(),
     sellerReviewCount: (json['seller_review_count'] as num?)?.toInt(),
     wishlistCount: (json['wishlist_count'] as num?)?.toInt(),
+    categoryId: (json['category'] as num?)?.toInt(),
   );
 }
