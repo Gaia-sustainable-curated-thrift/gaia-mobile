@@ -739,16 +739,16 @@ class _SaveProductButtonState extends State<_SaveProductButton> {
     if (_token != session?.api.token) {
       _token = session?.api.token;
       _favoriteId = null;
-      final slug = widget.product.slug;
-      _loading = session == null || _token == null || slug == null
-          ? null
-          : _lookup(session, slug);
+      _loading = session == null || _token == null ? null : _lookup(session);
     }
   }
 
-  Future<void> _lookup(UserSession session, String slug) async {
+  Future<void> _lookup(UserSession session) async {
     final token = session.api.token;
-    final favorite = await session.api.findFavorite(slug);
+    final favorite = await session.api.findFavorite(
+      widget.product.id,
+      widget.product.slug ?? '',
+    );
     if (mounted && _token == token && session.api.token == token) {
       setState(() => _favoriteId = favorite?.id);
     }
@@ -768,14 +768,11 @@ class _SaveProductButtonState extends State<_SaveProductButton> {
         );
         if (!mounted || session.user == null) return;
         // Login may have completed before the inherited session rebuild.
-        final slug = widget.product.slug;
-        if (slug != null) {
-          setState(() {
-            _token = session.api.token;
-            _loading = _lookup(session, slug);
-          });
-          await _loading;
-        }
+        setState(() {
+          _token = session.api.token;
+          _loading = _lookup(session);
+        });
+        await _loading;
       }
       final token = session.api.token;
       final previous = _favoriteId;
@@ -810,9 +807,8 @@ class _SaveProductButtonState extends State<_SaveProductButton> {
               ? null
               : () {
                   final session = UserScope.maybeOf(context);
-                  final slug = widget.product.slug;
-                  if (session != null && slug != null) {
-                    setState(() => _loading = _lookup(session, slug));
+                  if (session != null && session.api.token != null) {
+                    setState(() => _loading = _lookup(session));
                   }
                 },
         );

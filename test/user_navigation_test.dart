@@ -81,6 +81,63 @@ Future<void> fill(WidgetTester tester, String label, String value) async {
 
 void main() {
   testWidgets(
+    'password reset finishes in Flutter after entering the email code',
+    (tester) async {
+      final calls = <String>[];
+      await openAccount(tester, (request) async {
+        final path = request.url.path;
+        calls.add(path);
+        final data = jsonDecode(request.body);
+        expect(data['email'], 'buyer@example.com');
+        if (path.endsWith('/confirm/')) {
+          expect(data['code'], '000123');
+          expect(data['new_password1'], 'NewPass!8462');
+          expect(data['new_password2'], data['new_password1']);
+        }
+        return jsonResponse({'detail': 'Berhasil'});
+      });
+      await tapText(tester, 'Masuk');
+      await tapText(tester, 'Lupa password?');
+      await fill(tester, 'Email', 'buyer@example.com');
+      await tapText(tester, 'Kirim kode ke email');
+      await fill(tester, 'Kode email', '000123');
+      await fill(tester, 'Password baru', 'NewPass!8462');
+      await fill(tester, 'Konfirmasi password baru', 'NewPass!8462');
+      await tapText(tester, 'Simpan password baru');
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(calls, [
+        '/api/accounts/password/reset/code/',
+        '/api/accounts/password/reset/confirm/',
+      ]);
+    },
+  );
+
+  testWidgets('verification updates account status inside Flutter', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final session = await openAccount(tester, (request) async {
+      final path = request.url.path;
+      calls.add(path);
+      expect(request.headers['Authorization'], 'Token test-token');
+      if (path.endsWith('/confirm/')) {
+        expect(jsonDecode(request.body), {'code': '000123'});
+        return jsonResponse({...profile, 'email_verified': true});
+      }
+      return jsonResponse({'detail': 'Kode dikirim'});
+    }, signedIn: true);
+    await tapText(tester, 'Verifikasi email');
+    await tapText(tester, 'Kirim kode ke email');
+    await fill(tester, 'Kode email', '000123');
+    await tapText(tester, 'Verifikasi email');
+    expect(session.user?.emailVerified, true);
+    expect(calls, [
+      '/api/accounts/verify/code/',
+      '/api/accounts/verify/confirm/',
+    ]);
+  });
+
+  testWidgets(
     'account without password sends and confirms an email code in app',
     (tester) async {
       final calls = <String>[];
@@ -242,6 +299,7 @@ void main() {
       expect(request.url.path, '/api/accounts/register/');
       final data = jsonDecode(request.body);
       expect(data['full_name'], 'New Buyer');
+      expect(data['verification_delivery'], 'code');
       expect(data['password1'], data['password2']);
       return jsonResponse({
         'token': 'registered',
@@ -291,6 +349,29 @@ void main() {
       expect(saved, isTrue);
       expect(session.user!.displayName, 'Updated Buyer');
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'profile reloads after re-authentication from an expired session',
+    (tester) async {
+      await openAccount(tester, (request) async {
+        if (request.url.path.endsWith('/login/')) {
+          return jsonResponse({'token': 'new-token', 'user': profile});
+        }
+        expect(request.url.path, '/api/accounts/me/');
+        if (request.headers['Authorization'] == 'Token test-token') {
+          return jsonResponse({'detail': 'Sesi berakhir'}, 401);
+        }
+        expect(request.headers['Authorization'], 'Token new-token');
+        return jsonResponse({...profile, 'city': 'Jakarta'});
+      }, signedIn: true);
+      await tapText(tester, 'Profil saya');
+      await tapText(tester, 'Masuk lagi');
+      await fill(tester, 'Email atau username', 'buyer');
+      await fill(tester, 'Password', 'StrongPass!8462');
+      await tapText(tester, 'Masuk');
+      expect(find.text('Jakarta, Indonesia'), findsOneWidget);
     },
   );
 

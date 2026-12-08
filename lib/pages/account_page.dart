@@ -4,6 +4,7 @@ import '../design_system/gaia_design.dart';
 import '../services/user_session.dart';
 import 'review_page.dart';
 import 'user/account_activity.dart';
+import 'user/account_email.dart';
 import 'user/account_forms.dart';
 import 'user/account_sections.dart';
 import 'user/user_page.dart';
@@ -13,7 +14,11 @@ class AccountPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = UserScope.of(context).user;
+    final session = UserScope.of(context);
+    if (session.restoring) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final user = session.user;
     final text = Theme.of(context).textTheme;
     return UserPage(
       children: [
@@ -33,6 +38,11 @@ class AccountPage extends StatelessWidget {
                 'Masuk untuk mengelola profil, pesanan, dan wishlist.',
               ),
               const SizedBox(height: 18),
+              if (session.restoreFailed)
+                TextButton(
+                  onPressed: session.restore,
+                  child: const Text('Coba muat sesi sebelumnya'),
+                ),
               FilledButton(
                 onPressed: () => openUserPage(context, const LoginPage()),
                 child: const Text('Masuk'),
@@ -76,6 +86,13 @@ class AccountPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
+              if (!user.emailVerified)
+                TextButton.icon(
+                  onPressed: () =>
+                      openUserPage(context, const VerifyEmailPage()),
+                  icon: const Icon(Icons.mail_outline),
+                  label: const Text('Verifikasi email'),
+                ),
               _entry(
                 context,
                 Icons.person_outline,

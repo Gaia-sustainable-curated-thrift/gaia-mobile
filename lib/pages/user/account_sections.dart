@@ -3,14 +3,18 @@ import 'package:flutter/material.dart';
 import '../../theme/gaia_theme.dart';
 import '../../models/wishlist_item.dart';
 import '../../services/product_api.dart';
+import '../../services/user_api.dart';
 import '../../services/user_session.dart';
 import '../product_page.dart';
 import 'account_forms.dart';
 import 'account_activity.dart';
+import 'account_email.dart';
 import 'user_page.dart';
 
 Future<void> openWishlist(BuildContext context) async {
   final session = UserScope.of(context);
+  if (session.restoring) await session.restore();
+  if (!context.mounted) return;
   if (session.user == null) {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -31,12 +35,26 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   Future<void>? _request;
+  String? _token;
+
+  Future<void> _openActivity(Widget page) async {
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => page));
+    if (!mounted) return;
+    final session = UserScope.of(context);
+    if (session.user != null) {
+      setState(() => _request = session.refreshProfile());
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (UserScope.of(context).user != null) {
-      _request ??= UserScope.of(context).refreshProfile();
-    }
+    final session = UserScope.of(context);
+    final token = session.api.token;
+    if (_token == token) return;
+    _token = token;
+    _request = token == null ? null : session.refreshProfile();
   }
 
   @override
@@ -133,6 +151,12 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                       ],
                     ),
+                    if (!user.emailVerified)
+                      TextButton(
+                        onPressed: () =>
+                            openUserPage(context, const VerifyEmailPage()),
+                        child: const Text('Verifikasi email'),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -165,31 +189,42 @@ class _ProfilePageState extends State<ProfilePage> {
                 AccountPanel(
                   title: 'Aktivitas saya',
                   children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.checkroom_outlined),
-                      title: const Text('Produk saya'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          openUserPage(context, const MyListingsPage()),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.receipt_long_outlined),
-                      title: const Text('Pesanan'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          openUserPage(context, const AccountOrdersPage()),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.favorite_border),
-                      title: const Text('Wishlist'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openUserPage(context, const WishlistPage()),
-                    ),
+                    for (final (key, label, icon, page) in const [
+                      (
+                        'products',
+                        'Produk saya',
+                        Icons.checkroom_outlined,
+                        MyListingsPage(),
+                      ),
+                      (
+                        'orders',
+                        'Pesanan',
+                        Icons.receipt_long_outlined,
+                        AccountOrdersPage(),
+                      ),
+                      (
+                        'wishlist',
+                        'Wishlist',
+                        Icons.favorite_border,
+                        WishlistPage(),
+                      ),
+                    ]) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(icon),
+                        title: Text(label),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (user.activityCount(key) case final count?)
+                              Text('$count'),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        ),
+                        onTap: () => _openActivity(page),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -233,11 +268,25 @@ class _WishlistPageState extends State<WishlistPage> {
     setState(() {
       _page = page ?? _page;
       _error = null;
-      _request = api.fetchWishlist(_page);
+      _request = _fetch(api, _page);
     });
   }
 
-  Future<void> _mutate(int id, {bool restore = false}) async {
+  Future<WishlistResult> _fetch(UserApi api, int page) async {
+    final token = api.token;
+    try {
+      return await api.fetchWishlist(page);
+    } on UserApiException catch (error) {
+      if (page == 1 || error.statusCode != 404 || api.token != token) rethrow;
+      final result = await api.fetchWishlist(1);
+      if (mounted && api.token == token && _page == page) {
+        setState(() => _page = 1);
+      }
+      return result;
+    }
+  }
+
+  Future<void> _mutate(int id, {bool restore = false, int? page}) async {
     if (_busy) return;
     final api = UserScope.of(context).api;
     setState(() {
@@ -253,7 +302,7 @@ class _WishlistPageState extends State<WishlistPage> {
       }
       if (!mounted || api.token != token) return;
       setState(() => _undoId = restore ? null : id);
-      _load(1);
+      _load(page);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -261,17 +310,22 @@ class _WishlistPageState extends State<WishlistPage> {
     }
   }
 
-  Future<void> _openProduct(String slug) async {
+  Future<void> _openProduct(WishlistItem item) async {
     if (_busy) return;
+    final token = _token;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final api = ProductApi();
-      final products = await api.fetchProducts();
-      if (!mounted) return;
-      final product = products.where((item) => item.slug == slug).firstOrNull;
+      final id = item.productId;
+      final product = id != null
+          ? await api.fetchProduct(id)
+          : (await api.fetchProducts())
+                .where((product) => product.slug == item.productKey)
+                .firstOrNull;
+      if (!mounted || token != _token) return;
       if (product == null) {
         setState(() => _error = 'Produk ini sudah tidak tersedia di katalog.');
         return;
@@ -281,7 +335,7 @@ class _WishlistPageState extends State<WishlistPage> {
           builder: (_) => ProductDetailPage(product: product, api: api),
         ),
       );
-      if (mounted && _token != null) _load(1);
+      if (mounted && token == _token) _load();
     } catch (_) {
       if (mounted) setState(() => _error = 'Detail produk belum bisa dimuat.');
     } finally {
@@ -367,12 +421,13 @@ class _WishlistPageState extends State<WishlistPage> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                if (row.productKey case final String slug
-                                    when slug.isNotEmpty)
+                                if (row.productId != null ||
+                                    !row.hasProductReference &&
+                                        (row.productKey?.isNotEmpty ?? false))
                                   TextButton(
                                     onPressed: _busy
                                         ? null
-                                        : () => _openProduct(slug),
+                                        : () => _openProduct(row),
                                     child: const Text('Lihat produk'),
                                   ),
                               ],
@@ -382,7 +437,14 @@ class _WishlistPageState extends State<WishlistPage> {
                             tooltip: 'Hapus ${row.title}',
                             color: GaiaTheme.wine,
                             icon: const Icon(Icons.favorite),
-                            onPressed: _busy ? null : () => _mutate(row.id),
+                            onPressed: _busy
+                                ? null
+                                : () => _mutate(
+                                    row.id,
+                                    page: rows.length == 1 && _page > 1
+                                        ? _page - 1
+                                        : _page,
+                                  ),
                           ),
                         ],
                       ),
@@ -525,22 +587,8 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
               OutlinedButton(
                 onPressed: _busy
                     ? null
-                    : () => _run((session) async {
-                        final result = await session.api.request(
-                          'POST',
-                          'verify/resend/',
-                        );
-                        if (mounted) {
-                          setState(() => _message = result['detail'] as String);
-                        }
-                      }),
-                child: const Text('Kirim ulang verifikasi'),
-              ),
-              TextButton(
-                onPressed: _busy
-                    ? null
-                    : () => _run((session) => session.refreshProfile()),
-                child: const Text('Perbarui status email'),
+                    : () => openUserPage(context, const VerifyEmailPage()),
+                child: const Text('Verifikasi email'),
               ),
             ],
             const Divider(height: 20),

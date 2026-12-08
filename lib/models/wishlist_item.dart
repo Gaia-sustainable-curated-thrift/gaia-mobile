@@ -3,6 +3,8 @@ class WishlistItem {
     : id = json['id'] as int,
       title = json['title'] as String,
       productKey = json['product_key'] as String?,
+      productId = (json['product_id'] as num?)?.toInt(),
+      hasProductReference = json.containsKey('product_id'),
       price = json['price'] as int,
       condition = json['condition'] as String,
       imageUrl = json['image_url'] as String?;
@@ -10,6 +12,8 @@ class WishlistItem {
   final int id;
   final String title;
   final String? productKey;
+  final int? productId;
+  final bool hasProductReference;
   final int price;
   final String condition;
   final String? imageUrl;
