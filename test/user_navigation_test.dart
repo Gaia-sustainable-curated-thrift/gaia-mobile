@@ -352,6 +352,29 @@ void main() {
     },
   );
 
+  testWidgets(
+    'profile reloads after re-authentication from an expired session',
+    (tester) async {
+      await openAccount(tester, (request) async {
+        if (request.url.path.endsWith('/login/')) {
+          return jsonResponse({'token': 'new-token', 'user': profile});
+        }
+        expect(request.url.path, '/api/accounts/me/');
+        if (request.headers['Authorization'] == 'Token test-token') {
+          return jsonResponse({'detail': 'Sesi berakhir'}, 401);
+        }
+        expect(request.headers['Authorization'], 'Token new-token');
+        return jsonResponse({...profile, 'city': 'Jakarta'});
+      }, signedIn: true);
+      await tapText(tester, 'Profil saya');
+      await tapText(tester, 'Masuk lagi');
+      await fill(tester, 'Email atau username', 'buyer');
+      await fill(tester, 'Password', 'StrongPass!8462');
+      await tapText(tester, 'Masuk');
+      expect(find.text('Jakarta, Indonesia'), findsOneWidget);
+    },
+  );
+
   testWidgets('wishlist displays server rows, removes and restores own item', (
     tester,
   ) async {

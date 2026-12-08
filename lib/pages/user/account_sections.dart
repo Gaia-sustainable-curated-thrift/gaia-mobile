@@ -35,6 +35,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   Future<void>? _request;
+  String? _token;
 
   Future<void> _openActivity(Widget page) async {
     await Navigator.of(context)
@@ -49,9 +50,11 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (UserScope.of(context).user != null) {
-      _request ??= UserScope.of(context).refreshProfile();
-    }
+    final session = UserScope.of(context);
+    final token = session.api.token;
+    if (_token == token) return;
+    _token = token;
+    _request = token == null ? null : session.refreshProfile();
   }
 
   @override
