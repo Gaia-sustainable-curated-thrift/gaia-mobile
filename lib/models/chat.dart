@@ -1,3 +1,28 @@
+/// Kartu produk yang menempel di chat atau pesan.
+class ChatProduct {
+  const ChatProduct({
+    required this.id,
+    required this.title,
+    required this.price,
+    this.imageUrl,
+  });
+
+  final int id;
+  final String title;
+  final int price;
+  final String? imageUrl;
+
+  static ChatProduct? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    return ChatProduct(
+      id: json['id'] as int,
+      title: json['title'] as String? ?? 'Produk',
+      price: (json['price'] as num?)?.toInt() ?? 0,
+      imageUrl: json['image'] as String?,
+    );
+  }
+}
+
 /// Satu baris inbox dari `GET /api/chat/conversations/`.
 class Conversation {
   const Conversation({
@@ -8,7 +33,10 @@ class Conversation {
     required this.preview,
     required this.lastAt,
     required this.unread,
-    this.productTitle,
+    this.role = 'buyer',
+    this.canOffer = false,
+    this.product,
+    this.orderNumber,
   });
 
   final int id;
@@ -20,22 +48,37 @@ class Conversation {
   final String preview;
   final DateTime lastAt;
   final int unread;
-  final String? productTitle;
 
-  factory Conversation.fromJson(Map<String, dynamic> json) {
-    final product = json['product'] as Map<String, dynamic>?;
-    return Conversation(
-      id: json['id'] as int,
-      kind: json['kind'] as String? ?? 'product',
-      title: json['title'] as String? ?? 'Chat',
-      initials: json['initials'] as String? ?? '?',
-      preview: json['preview'] as String? ?? '',
-      lastAt: DateTime.tryParse(json['last_at'] as String? ?? '')?.toLocal() ??
-          DateTime.now(),
-      unread: (json['unread'] as num?)?.toInt() ?? 0,
-      productTitle: product?['title'] as String?,
-    );
-  }
+  /// Peran user yang login di chat ini: `buyer` atau `seller`.
+  final String role;
+
+  /// Boleh mengajukan penawaran harga (buyer di chat produk yang masih dijual).
+  final bool canOffer;
+  final ChatProduct? product;
+  final String? orderNumber;
+
+  bool get isSeller => role == 'seller';
+
+  /// Label kecil di bawah judul: nama produk, nomor pesanan, atau bantuan.
+  String get subject => switch (kind) {
+        'order' => 'Pesanan #${orderNumber ?? ''}',
+        'support' => 'Bantuan Gaia Care',
+        _ => product?.title ?? 'Produk tidak tersedia',
+      };
+
+  factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
+        id: json['id'] as int,
+        kind: json['kind'] as String? ?? 'product',
+        title: json['title'] as String? ?? 'Chat',
+        initials: json['initials'] as String? ?? '?',
+        preview: json['preview'] as String? ?? '',
+        lastAt: _parseTime(json['last_at']),
+        unread: (json['unread'] as num?)?.toInt() ?? 0,
+        role: json['role'] as String? ?? 'buyer',
+        canOffer: json['can_offer'] as bool? ?? false,
+        product: ChatProduct.fromJson(json['product']),
+        orderNumber: json['order_number'] as String?,
+      );
 }
 
 /// Satu pesan dari `GET /api/chat/conversations/<id>/messages/`.
@@ -51,7 +94,7 @@ class ChatMessage {
     this.imageUrl,
     this.offerPrice,
     this.offerStatus,
-    this.productTitle,
+    this.product,
   });
 
   final int id;
@@ -65,25 +108,27 @@ class ChatMessage {
   final String? sender;
   final String? imageUrl;
   final int? offerPrice;
-  final String? offerStatus;
-  final String? productTitle;
 
-  factory ChatMessage.fromJson(Map<String, dynamic> json) {
-    final product = json['product'] as Map<String, dynamic>?;
-    return ChatMessage(
-      id: json['id'] as int,
-      kind: json['kind'] as String? ?? 'text',
-      body: json['body'] as String? ?? '',
-      mine: json['mine'] as bool? ?? false,
-      read: json['read'] as bool? ?? false,
-      createdAt:
-          DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ??
-              DateTime.now(),
-      sender: json['sender'] as String?,
-      imageUrl: json['image'] as String?,
-      offerPrice: (json['offer_price'] as num?)?.toInt(),
-      offerStatus: json['offer_status'] as String?,
-      productTitle: product?['title'] as String?,
-    );
-  }
+  /// `pending`, `accepted`, atau `declined` (khusus pesan offer).
+  final String? offerStatus;
+  final ChatProduct? product;
+
+  bool get isPendingOffer => kind == 'offer' && offerStatus == 'pending';
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
+        id: json['id'] as int,
+        kind: json['kind'] as String? ?? 'text',
+        body: json['body'] as String? ?? '',
+        mine: json['mine'] as bool? ?? false,
+        read: json['read'] as bool? ?? false,
+        createdAt: _parseTime(json['created_at']),
+        sender: json['sender'] as String?,
+        imageUrl: json['image'] as String?,
+        offerPrice: (json['offer_price'] as num?)?.toInt(),
+        offerStatus: json['offer_status'] as String?,
+        product: ChatProduct.fromJson(json['product']),
+      );
 }
+
+DateTime _parseTime(Object? value) =>
+    DateTime.tryParse(value as String? ?? '')?.toLocal() ?? DateTime.now();

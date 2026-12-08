@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../services/product_api.dart';
 import '../services/user_session.dart';
+import 'chat_room_page.dart';
 
 class ProductPage extends StatefulWidget {
   const ProductPage({super.key, this.api});
@@ -277,6 +278,8 @@ class ProductDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 Text('Dijual oleh ${product.sellerName}'),
+                const SizedBox(height: 12),
+                ChatStartButton(productId: product.id),
               ],
             ),
           ),
