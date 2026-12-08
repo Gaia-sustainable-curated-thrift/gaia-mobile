@@ -38,12 +38,14 @@ class GaiaButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.leadingIcon,
     this.trailingIcon,
     this.backgroundColor = GaiaColors.red,
     this.width,
   });
   final String label;
   final VoidCallback? onPressed;
+  final IconData? leadingIcon;
   final IconData? trailingIcon;
   final Color backgroundColor;
   final double? width;
@@ -64,6 +66,10 @@ class GaiaButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          if (leadingIcon != null) ...[
+            Icon(leadingIcon, size: 28),
+            const SizedBox(width: 8),
+          ],
           Flexible(child: Text(label, maxLines: 1, style: GaiaText.button)),
           if (trailingIcon != null) ...[
             const SizedBox(width: 8),
@@ -310,6 +316,53 @@ class GaiaProductCard extends StatelessWidget {
           ],
         ),
       ),
+    ),
+  );
+}
+
+/// Show only after the server confirms that the product is in the bag.
+void showGaiaAddedToBag(
+  BuildContext context,
+  String productName, {
+  VoidCallback? onBag,
+}) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      backgroundColor: GaiaColors.greenLight,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      content: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Added “$productName” to bag',
+              style: GaiaText.button.copyWith(color: GaiaColors.greenDark),
+            ),
+          ),
+          IconButton(
+            onPressed: onBag,
+            tooltip: 'Shopping bag',
+            padding: const EdgeInsets.all(4.8),
+            constraints: const BoxConstraints(minWidth: 29, minHeight: 29),
+            icon: const Icon(
+              Icons.shopping_bag_outlined,
+              size: 20,
+              color: GaiaColors.greenDark,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+void showGaiaBagUnavailable(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Keranjang mobile belum terhubung ke server.'),
     ),
   );
 }

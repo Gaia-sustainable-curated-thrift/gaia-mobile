@@ -7,6 +7,7 @@ import '../services/product_api.dart';
 import 'product_collection_page.dart';
 import 'product_page.dart';
 import 'product_search_page.dart';
+import 'bag_actions.dart';
 
 const _green = GaiaColors.greenDark;
 const _light = GaiaColors.greenLight;
@@ -507,7 +508,8 @@ class _HomeProductCard extends StatelessWidget {
       price: 'Rp$price',
       imageUrl: product.imageUrl,
       onTap: openDetail,
-      onAction: openDetail,
+      actionLabel: 'Add to bag',
+      onAction: () => addProductToBag(context, product),
     );
   }
 }

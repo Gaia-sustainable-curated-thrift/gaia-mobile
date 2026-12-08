@@ -8,6 +8,7 @@ import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/product_api.dart';
 import 'product_page.dart';
+import 'bag_actions.dart';
 
 class ProductSearchPage extends StatefulWidget {
   const ProductSearchPage({
@@ -227,7 +228,9 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                                     price: 'Rp$price',
                                     imageUrl: product.imageUrl,
                                     onTap: open,
-                                    onAction: open,
+                                    actionLabel: 'Add to bag',
+                                    onAction: () =>
+                                        addProductToBag(context, product),
                                   );
                                 },
                               ),

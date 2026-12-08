@@ -6,6 +6,7 @@ import '../models/product_labels.dart';
 import '../services/product_api.dart';
 import 'product_page.dart';
 import 'product_search_page.dart';
+import 'bag_actions.dart';
 
 class ProductCollectionPage extends StatefulWidget {
   const ProductCollectionPage({
@@ -204,7 +205,9 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                   price: 'Rp$price',
                                   imageUrl: product.imageUrl,
                                   onTap: openDetail,
-                                  onAction: openDetail,
+                                  actionLabel: 'Add to bag',
+                                  onAction: () =>
+                                      addProductToBag(context, product),
                                 );
                               },
                             );

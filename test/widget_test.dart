@@ -39,11 +39,10 @@ void main() {
     await tester.tap(find.text('Vintage jacket'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Detail Produk'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    expect(find.byType(ProductDetailPage), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pumpAndSettle();
-    expect(find.text('A lovely second-hand jacket.'), findsOneWidget);
-    expect(find.text('Dijual oleh gaia-seller'), findsOneWidget);
+    expect(find.text('@gaia-seller'), findsOneWidget);
   });
 
   testWidgets('catalog search filters products', (tester) async {

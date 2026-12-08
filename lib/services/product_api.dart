@@ -25,4 +25,18 @@ class ProductApi {
         .map((row) => Product.fromJson(row as Map<String, dynamic>))
         .toList();
   }
+
+  Future<Product> fetchProduct(int id) async {
+    final base = Uri.parse(endpoint);
+    final path = base.path.endsWith('/') ? base.path : '${base.path}/';
+    final response = await http
+        .get(base.replace(path: '$path$id/'))
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw Exception('Server mengembalikan status ${response.statusCode}.');
+    }
+    return Product.fromJson(
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+    );
+  }
 }

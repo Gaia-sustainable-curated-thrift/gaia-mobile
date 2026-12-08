@@ -6,6 +6,8 @@ import 'pages/chat_page.dart';
 import 'pages/account_page.dart';
 import 'pages/review_page.dart';
 import 'services/user_session.dart';
+import 'services/bag_service.dart';
+import 'pages/bag_actions.dart';
 
 void main() {
   runApp(const MyApp());
@@ -20,9 +22,11 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   final UserSession _session = UserSession();
+  late final BagService _bag = BagService(_session);
 
   @override
   void dispose() {
+    _bag.dispose();
     _session.dispose();
     super.dispose();
   }
@@ -31,14 +35,17 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return UserScope(
       session: _session,
-      child: MaterialApp(
-        title: 'GAIA Mobile',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
-          useMaterial3: true,
+      child: BagScope(
+        bag: _bag,
+        child: MaterialApp(
+          title: 'GAIA Mobile',
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
+            useMaterial3: true,
+          ),
+          home: const MainPage(),
         ),
-        home: const MainPage(),
       ),
     );
   }
@@ -81,7 +88,7 @@ class _MainPageState extends State<MainPage> {
       body: [
         ProductHomePage(
           onWishlist: () => _onItemTapped(3),
-          onBag: () => _onItemTapped(1),
+          onBag: () => openShoppingBag(context),
         ),
         const TransactionPage(),
         const ChatPage(),

@@ -10,6 +10,9 @@ class Product {
     required this.imageUrl,
     this.createdAt,
     this.department,
+    this.sellerAverageRating,
+    this.sellerReviewCount,
+    this.wishlistCount,
   });
 
   final int id;
@@ -22,6 +25,9 @@ class Product {
   final String? imageUrl;
   final DateTime? createdAt;
   final String? department;
+  final double? sellerAverageRating;
+  final int? sellerReviewCount;
+  final int? wishlistCount;
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
     id: json['id'] as int,
@@ -34,5 +40,8 @@ class Product {
     imageUrl: json['image_url'] as String?,
     createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     department: json['department'] as String?,
+    sellerAverageRating: (json['seller_average_rating'] as num?)?.toDouble(),
+    sellerReviewCount: (json['seller_review_count'] as num?)?.toInt(),
+    wishlistCount: (json['wishlist_count'] as num?)?.toInt(),
   );
 }
