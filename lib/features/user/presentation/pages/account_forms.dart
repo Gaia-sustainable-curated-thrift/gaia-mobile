@@ -1,7 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../../../../core/routing/gaia_routes.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
@@ -9,6 +15,9 @@ import '../../data/user_session.dart';
 import 'account_email.dart';
 import '../../data/user_api.dart';
 import '../../data/gaia_google_sign_in.dart';
+import 'google_web_button_stub.dart'
+    if (dart.library.js_interop) 'package:google_sign_in_web/web_only.dart'
+    as google_web;
 import 'user_page.dart';
 
 class LoginPage extends StatelessWidget {
@@ -80,6 +89,10 @@ class _AccountFormState extends State<_AccountForm> {
   String? _avatarName;
   String? _photoError;
   bool _picking = false;
+  bool get _allowsGoogle =>
+      widget.mode == _Mode.login || widget.mode == _Mode.register;
+  Future<void>? _googleWebSetup;
+  StreamSubscription<GoogleSignInAuthenticationEvent>? _googleEvents;
 
   Future<void> _pickAvatar() async {
     setState(() {
@@ -176,6 +189,9 @@ class _AccountFormState extends State<_AccountForm> {
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
+      if (kIsWeb && _allowsGoogle) {
+        _googleWebSetup = _prepareGoogleForWeb();
+      }
       if (widget.mode == _Mode.edit) {
         final user = UserScope.of(context).user;
         for (final entry in _controllers.entries) {
@@ -187,6 +203,7 @@ class _AccountFormState extends State<_AccountForm> {
 
   @override
   void dispose() {
+    _googleEvents?.cancel();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -250,7 +267,68 @@ class _AccountFormState extends State<_AccountForm> {
     }
   }
 
-  Future<void> _googleSignIn() async {
+  Future<void> _prepareGoogleForWeb() async {
+    final signIn = await GaiaGoogleSignIn.initialize(UserScope.of(context).api);
+    if (!mounted) return;
+    _googleEvents = signIn.authenticationEvents.listen(
+      (event) {
+        if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        if (event is GoogleSignInAuthenticationEventSignIn) {
+          final token = event.user.authentication.idToken;
+          if (token == null) {
+            setState(() => _error = 'Google tidak mengirim ID token.');
+          } else {
+            unawaited(_googleSignIn(webToken: token));
+          }
+        }
+      },
+      onError: (Object error) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          setState(() => _error = 'Login Google gagal. Coba lagi.');
+        }
+      },
+    );
+  }
+
+  Widget _googleButton() {
+    if (!kIsWeb) {
+      return OutlinedButton(
+        onPressed: _busy ? null : _googleSignIn,
+        child: Text(
+          widget.mode == _Mode.register
+              ? 'Daftar dengan Google'
+              : 'Masuk dengan Google',
+        ),
+      );
+    }
+    return FutureBuilder<void>(
+      future: _googleWebSetup,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return OutlinedButton(
+            onPressed: _busy
+                ? null
+                : () {
+                    setState(() => _googleWebSetup = _prepareGoogleForWeb());
+                  },
+            child: const Text('Masuk dengan Google · coba lagi'),
+          );
+        }
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const OutlinedButton(
+            onPressed: null,
+            child: Text('Memuat login Google…'),
+          );
+        }
+        return IgnorePointer(
+          ignoring: _busy,
+          child: Center(child: google_web.renderButton()),
+        );
+      },
+    );
+  }
+
+  Future<void> _googleSignIn({String? webToken}) async {
     if (_busy) return;
     final session = UserScope.of(context);
     setState(() {
@@ -259,7 +337,7 @@ class _AccountFormState extends State<_AccountForm> {
       _message = null;
     });
     try {
-      final token = await GaiaGoogleSignIn.idToken(session.api);
+      final token = webToken ?? await GaiaGoogleSignIn.idToken(session.api);
       if (!mounted) return;
       if (token == null) {
         setState(() => _message = 'Login Google belum selesai. Coba lagi.');
@@ -566,14 +644,11 @@ class _AccountFormState extends State<_AccountForm> {
                 ),
               ),
             ),
+            if (_allowsGoogle && GaiaGoogleSignIn.supported) ...[
+              const SizedBox(height: 12),
+              _googleButton(),
+            ],
             if (widget.mode == _Mode.login) ...[
-              if (GaiaGoogleSignIn.supported) ...[
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: _busy ? null : _googleSignIn,
-                  child: const Text('Masuk dengan Google'),
-                ),
-              ],
               TextButton(
                 onPressed: _busy
                     ? null

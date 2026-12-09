@@ -10,12 +10,11 @@ class GaiaGoogleSignIn {
   static Future<void>? _initialized;
 
   static bool get supported =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          (defaultTargetPlatform == TargetPlatform.iOS &&
-              iosClientId.isNotEmpty));
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      (defaultTargetPlatform == TargetPlatform.iOS && iosClientId.isNotEmpty);
 
-  static Future<String?> idToken(UserApi api) async {
+  static Future<GoogleSignIn> initialize(UserApi api) async {
     final signIn = GoogleSignIn.instance;
     try {
       await (_initialized ??= _initialize(signIn, api));
@@ -23,6 +22,11 @@ class GaiaGoogleSignIn {
       _initialized = null;
       rethrow;
     }
+    return signIn;
+  }
+
+  static Future<String?> idToken(UserApi api) async {
+    final signIn = await initialize(api);
     try {
       final account = await signIn.authenticate();
       return account.authentication.idToken ??
@@ -45,8 +49,10 @@ class GaiaGoogleSignIn {
       throw const UserApiException('Konfigurasi Google Gaia belum tersedia.');
     }
     await signIn.initialize(
-      serverClientId: clientId,
-      clientId: defaultTargetPlatform == TargetPlatform.iOS
+      serverClientId: kIsWeb ? null : clientId,
+      clientId: kIsWeb
+          ? clientId
+          : defaultTargetPlatform == TargetPlatform.iOS
           ? iosClientId
           : null,
     );
