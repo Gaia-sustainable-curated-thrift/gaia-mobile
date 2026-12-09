@@ -5,13 +5,12 @@ import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_motion.dart';
 import '../services/product_api.dart';
 import '../services/user_session.dart';
 import 'product_search_page.dart';
 import 'product_listing_page.dart';
 import 'bag_actions.dart';
-import 'user/account_forms.dart';
-import 'user/account_sections.dart';
 import 'chat_room_page.dart';
 
 class ProductPage extends StatefulWidget {
@@ -330,10 +329,16 @@ class _ProductCard extends StatelessWidget {
 }
 
 class ProductDetailPage extends StatefulWidget {
-  const ProductDetailPage({super.key, required this.product, this.api});
+  const ProductDetailPage({
+    super.key,
+    required this.product,
+    this.api,
+    this.heroTag,
+  });
 
   final Product product;
   final ProductApi? api;
+  final Object? heroTag;
 
   @override
   State<ProductDetailPage> createState() => _ProductDetailPageState();
@@ -391,7 +396,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   @override
   void initState() {
     super.initState();
-    _recommendations = (widget.api ?? ProductApi()).fetchProducts();
+    _recommendations = (widget.api ?? ProductApi()).fetchNewest(limit: 3);
     _details = (widget.api ?? ProductApi()).fetchProduct(widget.product.id);
   }
 
@@ -433,279 +438,328 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   MaterialPageRoute<void>(
                     builder: (_) => ProductSearchPage(
                       initialQuery: value.trim(),
-                      onWishlist: session == null
-                          ? unavailable
-                          : () => openWishlist(context),
+                      onWishlist: unavailable,
                       onBag: unavailable,
                     ),
                   ),
                 );
                 if (mounted) _searchController.clear();
               },
-              onWishlist: session == null
-                  ? unavailable
-                  : () => openWishlist(context),
+              onWishlist: unavailable,
               onBag: () => openShoppingBag(context),
+              wishlistButton: UserScope.maybeOf(context) == null
+                  ? null
+                  : _SaveProductButton(
+                      productId: product.id,
+                      onSaved: () => setState(() {
+                        _details = (widget.api ?? ProductApi()).fetchProduct(
+                          product.id,
+                        );
+                      }),
+                    ),
             ),
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
+                constraints: const BoxConstraints(maxWidth: 1100),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Semantics(
-                        label: 'Detail Produk',
-                        child: AspectRatio(
-                          aspectRatio: 1,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: _ProductImage(url: product.imageUrl),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: GaiaColors.greenDark,
-                              width: 2,
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final wide = box.maxWidth >= 720;
+                      final gallery = <Widget>[
+                        Semantics(
+                          label: 'Detail Produk',
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: gaiaHero(
+                              widget.heroTag,
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: _ProductImage(url: product.imageUrl),
+                              ),
                             ),
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: _ProductImage(url: product.imageUrl),
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: GaiaColors.greenDark,
+                                width: 2,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: _ProductImage(url: product.imageUrl),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(product.title, style: GaiaText.heading),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      ];
+                      final info = <Widget>[
+                        Text(product.title, style: GaiaText.heading),
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _rupiah(product.price),
+                              style: GaiaText.body.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: GaiaColors.green,
+                              ),
+                            ),
+                            Text(
+                              conditionLabel(product.condition),
+                              style: GaiaText.body.copyWith(
+                                color: GaiaColors.green,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        if (isOwner) ...[
+                          GaiaButton(
+                            label: 'Edit listing',
+                            onPressed: _deleting ? null : () => _edit(product),
+                          ),
+                          TextButton(
+                            onPressed: _deleting ? null : () => _delete(token),
+                            child: const Text('Delete listing'),
+                          ),
+                        ] else ...[
+                          GaiaAddButton(
+                            leadingIcon: Icons.shopping_bag_outlined,
+                            onAdd: () => addProductToBag(context, product),
+                          ),
+                          const SizedBox(height: 8),
+                          _SaveProductButton(
+                            productId: product.id,
+                            fullWidth: true,
+                            onSaved: () => setState(() {
+                              _details = (widget.api ?? ProductApi())
+                                  .fetchProduct(product.id);
+                            }),
+                          ),
+                          const SizedBox(height: 4),
+                          FutureBuilder<Product>(
+                            future: _details,
+                            builder: (context, snapshot) => Text(
+                              snapshot.data?.wishlistCount == null
+                                  ? '— people have saved this'
+                                  : '${snapshot.data!.wishlistCount} people have saved this',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: 'PlusJakartaSans',
+                                fontSize: 12,
+                                height: 1.5,
+                                color: GaiaColors.green,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (wide)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: gallery,
+                                  ),
+                                ),
+                                const SizedBox(width: 32),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: info,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else ...[
+                            ...gallery,
+                            const SizedBox(height: 24),
+                            ...info,
+                          ],
+                          const SizedBox(height: 24),
                           Text(
-                            _rupiah(product.price),
+                            'Listed by',
                             style: GaiaText.body.copyWith(
                               fontWeight: FontWeight.w600,
                               color: GaiaColors.green,
                             ),
                           ),
-                          Text(
-                            conditionLabel(product.condition),
-                            style: GaiaText.body.copyWith(
-                              color: GaiaColors.green,
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      if (isOwner) ...[
-                        GaiaButton(
-                          label: 'Edit listing',
-                          onPressed: _deleting ? null : () => _edit(product),
-                        ),
-                        TextButton(
-                          onPressed: _deleting ? null : () => _delete(token),
-                          child: const Text('Delete listing'),
-                        ),
-                      ] else ...[
-                        GaiaButton(
-                          label: 'Add to bag',
-                          leadingIcon: Icons.shopping_bag_outlined,
-                          onPressed: () => addProductToBag(context, product),
-                        ),
-                        const SizedBox(height: 8),
-                        _SaveProductButton(
-                          product: product,
-                          onSaved: () => setState(() {
-                            _details = (widget.api ?? ProductApi())
-                                .fetchProduct(product.id);
-                          }),
-                        ),
-                        const SizedBox(height: 4),
-                        FutureBuilder<Product>(
-                          future: _details,
-                          builder: (context, snapshot) {
-                            final count = snapshot.data?.wishlistCount;
-                            if (count == null) return const SizedBox.shrink();
-                            return Text(
-                              '$count pengguna menyimpan produk ini',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        ChatStartButton(productId: product.id),
-                      ],
-                      const SizedBox(height: 24),
-                      Text(
-                        'Listed by',
-                        style: GaiaText.body.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: GaiaColors.green,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const CircleAvatar(
-                                  radius: 24,
-                                  backgroundColor: GaiaColors.greenHover,
-                                  child: Icon(
-                                    Icons.person_outline,
-                                    color: GaiaColors.greenDark,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '@${product.sellerName.replaceFirst(RegExp(r'^@'), '')}',
-                                        style: GaiaText.body.copyWith(
-                                          color: GaiaColors.green,
-                                        ),
+                                Row(
+                                  children: [
+                                    const CircleAvatar(
+                                      radius: 24,
+                                      backgroundColor: GaiaColors.greenHover,
+                                      child: Icon(
+                                        Icons.person_outline,
+                                        color: GaiaColors.greenDark,
                                       ),
-                                      const SizedBox(height: 4),
-                                      FutureBuilder<Product>(
-                                        future: _details,
-                                        builder: (context, snapshot) {
-                                          final rating = snapshot
-                                              .data
-                                              ?.sellerAverageRating;
-                                          final count =
-                                              snapshot.data?.sellerReviewCount;
-                                          return Wrap(
-                                            crossAxisAlignment:
-                                                WrapCrossAlignment.center,
-                                            spacing: 4,
-                                            children: [
-                                              Text(
-                                                rating?.toStringAsFixed(1) ??
-                                                    '—',
-                                                style: const TextStyle(
-                                                  fontFamily: 'PlusJakartaSans',
-                                                  fontSize: 12,
-                                                  color: GaiaColors.green,
-                                                ),
-                                              ),
-                                              for (var i = 1; i <= 5; i++)
-                                                Icon(
-                                                  rating != null &&
-                                                          rating >= i - 0.25
-                                                      ? Icons.star
-                                                      : Icons.star_border,
-                                                  size: 16,
-                                                  color: GaiaColors.green,
-                                                ),
-                                              Text(
-                                                count == null
-                                                    ? '(—)'
-                                                    : '($count)',
-                                                style: const TextStyle(
-                                                  fontFamily: 'PlusJakartaSans',
-                                                  fontSize: 12,
-                                                  color: GaiaColors.green,
-                                                ),
-                                              ),
-                                            ],
-                                          );
-                                        },
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '@${product.sellerName.replaceFirst(RegExp(r'^@'), '')}',
+                                            style: GaiaText.body.copyWith(
+                                              color: GaiaColors.green,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          FutureBuilder<Product>(
+                                            future: _details,
+                                            builder: (context, snapshot) {
+                                              final rating = snapshot
+                                                  .data
+                                                  ?.sellerAverageRating;
+                                              final count = snapshot
+                                                  .data
+                                                  ?.sellerReviewCount;
+                                              return Wrap(
+                                                crossAxisAlignment:
+                                                    WrapCrossAlignment.center,
+                                                spacing: 4,
+                                                children: [
+                                                  Text(
+                                                    rating?.toStringAsFixed(
+                                                          1,
+                                                        ) ??
+                                                        '—',
+                                                    style: const TextStyle(
+                                                      fontFamily:
+                                                          'PlusJakartaSans',
+                                                      fontSize: 12,
+                                                      color: GaiaColors.green,
+                                                    ),
+                                                  ),
+                                                  for (var i = 1; i <= 5; i++)
+                                                    Icon(
+                                                      rating != null &&
+                                                              rating >= i - 0.25
+                                                          ? Icons.star
+                                                          : Icons.star_border,
+                                                      size: 16,
+                                                      color: GaiaColors.green,
+                                                    ),
+                                                  Text(
+                                                    count == null
+                                                        ? '(—)'
+                                                        : '($count)',
+                                                    style: const TextStyle(
+                                                      fontFamily:
+                                                          'PlusJakartaSans',
+                                                      fontSize: 12,
+                                                      color: GaiaColors.green,
+                                                    ),
+                                                  ),
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
+                                if (!isOwner) ...[
+                                  const SizedBox(height: 16),
+                                  ChatStartButton(productId: product.id),
+                                ],
                               ],
                             ),
-                            const SizedBox(height: 16),
-                            GaiaButton(
-                              label: 'Chat',
-                              onPressed: () => ScaffoldMessenger.of(context)
-                                  .showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Chat seller belum terhubung.',
-                                      ),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            'Also see',
+                            style: GaiaText.heading.copyWith(fontSize: 24),
+                          ),
+                          const SizedBox(height: 24),
+                          FutureBuilder<List<Product>>(
+                            future: _recommendations,
+                            builder: (context, snapshot) {
+                              if (!snapshot.hasData) {
+                                return const SizedBox.shrink();
+                              }
+                              final others = snapshot.data!
+                                  .where((p) => p.id != product.id)
+                                  .take(2)
+                                  .toList();
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    const SliverGridDelegateWithMaxCrossAxisExtent(
+                                      maxCrossAxisExtent: 250,
+                                      mainAxisExtent: 330,
+                                      crossAxisSpacing: 16,
+                                      mainAxisSpacing: 24,
                                     ),
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        'Also see',
-                        style: GaiaText.heading.copyWith(fontSize: 24),
-                      ),
-                      const SizedBox(height: 24),
-                      FutureBuilder<List<Product>>(
-                        future: _recommendations,
-                        builder: (context, snapshot) {
-                          if (!snapshot.hasData) return const SizedBox.shrink();
-                          final others = snapshot.data!
-                              .where((p) => p.id != product.id)
-                              .take(2)
-                              .toList();
-                          return GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate:
-                                const SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: 250,
-                                  mainAxisExtent: 330,
-                                  crossAxisSpacing: 16,
-                                  mainAxisSpacing: 24,
-                                ),
-                            itemCount: others.length,
-                            itemBuilder: (context, index) {
-                              final other = others[index];
-                              return GaiaProductCard(
-                                title: other.title,
-                                subtitle: conditionLabel(other.condition),
-                                price: _rupiah(other.price),
-                                imageUrl: other.imageUrl,
-                                onTap: () async {
-                                  final changed = await Navigator.push<bool>(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ProductDetailPage(
-                                        product: other,
-                                        api: widget.api,
-                                      ),
-                                    ),
+                                itemCount: others.length,
+                                itemBuilder: (context, index) {
+                                  final other = others[index];
+                                  return GaiaProductCard(
+                                    heroTag: productHeroTag(other.id),
+                                    title: other.title,
+                                    subtitle: conditionLabel(other.condition),
+                                    price: _rupiah(other.price),
+                                    imageUrl: other.imageUrl,
+                                    onTap: () async {
+                                      final changed =
+                                          await Navigator.push<bool>(
+                                            context,
+                                            gaiaPageRoute(
+                                              (_) => ProductDetailPage(
+                                                product: other,
+                                                api: widget.api,
+                                                heroTag: productHeroTag(
+                                                  other.id,
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                      if (mounted && changed == true) {
+                                        Navigator.of(this.context).pop(true);
+                                      }
+                                    },
+                                    actionLabel: 'Add to bag',
+                                    onAdd: () =>
+                                        addProductToBag(context, other),
                                   );
-                                  if (mounted && changed == true) {
-                                    Navigator.of(this.context).pop(true);
-                                  }
                                 },
-                                actionLabel: 'Add to bag',
-                                onAction: () => addProductToBag(context, other),
                               );
                             },
-                          );
-                        },
-                      ),
-                      const GaiaBottomScrollSpace(),
-                    ],
+                          ),
+                          const GaiaBottomScrollSpace(),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -718,8 +772,13 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 }
 
 class _SaveProductButton extends StatefulWidget {
-  const _SaveProductButton({required this.product, this.onSaved});
-  final Product product;
+  const _SaveProductButton({
+    required this.productId,
+    this.fullWidth = false,
+    this.onSaved,
+  });
+  final int productId;
+  final bool fullWidth;
   final VoidCallback? onSaved;
 
   @override
@@ -727,109 +786,71 @@ class _SaveProductButton extends StatefulWidget {
 }
 
 class _SaveProductButtonState extends State<_SaveProductButton> {
-  String? _token;
-  Future<void>? _loading;
-  int? _favoriteId;
   bool _busy = false;
+  bool _saved = false;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
+  Future<void> _save() async {
     final session = UserScope.maybeOf(context);
-    if (_token != session?.api.token) {
-      _token = session?.api.token;
-      _favoriteId = null;
-      _loading = session == null || _token == null ? null : _lookup(session);
+    if (session?.user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Masuk melalui tab Akun untuk menyimpan produk.'),
+        ),
+      );
+      return;
     }
-  }
-
-  Future<void> _lookup(UserSession session) async {
-    final token = session.api.token;
-    final favorite = await session.api.findFavorite(
-      widget.product.id,
-      widget.product.slug ?? '',
-    );
-    if (mounted && _token == token && session.api.token == token) {
-      setState(() => _favoriteId = favorite?.id);
-    }
-  }
-
-  Future<void> _toggle() async {
-    if (_busy) return;
-    final session = UserScope.maybeOf(context);
-    if (session == null) return;
-    setState(() => _busy = true);
+    // Optimistic: the heart fills immediately and is rolled back on failure.
+    setState(() {
+      _busy = true;
+      _saved = true;
+    });
     try {
-      if (session.user == null) {
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute(
-            builder: (_) => const LoginPage(returnToPrevious: true),
-          ),
-        );
-        if (!mounted || session.user == null) return;
-        // Login may have completed before the inherited session rebuild.
-        setState(() {
-          _token = session.api.token;
-          _loading = _lookup(session);
-        });
-        await _loading;
-      }
-      final token = session.api.token;
-      final previous = _favoriteId;
-      int? favoriteId;
-      if (previous == null) {
-        favoriteId = (await session.api.addFavorite(widget.product.id)).id;
-      } else {
-        await session.api.removeFavorite(previous);
-      }
-      if (!mounted || token != session.api.token) return;
-      setState(() => _favoriteId = favoriteId);
+      await session!.api.request(
+        'POST',
+        'wishlist/products/${widget.productId}/',
+      );
+      if (!mounted) return;
       widget.onSaved?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Produk disimpan ke wishlist.')),
+      );
     } catch (error) {
       if (mounted) {
+        setState(() => _saved = false);
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$error')));
+            .showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) => FutureBuilder<void>(
-    future: _loading,
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return OutlinedButton.icon(
-          icon: const Icon(Icons.refresh),
-          label: const Text('Coba lagi memuat favorit'),
-          onPressed: _busy
-              ? null
-              : () {
-                  final session = UserScope.maybeOf(context);
-                  if (session != null && session.api.token != null) {
-                    setState(() => _loading = _lookup(session));
-                  }
-                },
-        );
-      }
-      final waiting = snapshot.connectionState == ConnectionState.waiting;
-      final saved = _favoriteId != null;
-      return OutlinedButton.icon(
-        label: Text(
-          waiting || _busy
-              ? 'Memuat wishlist?'
-              : saved
-              ? 'Hapus dari wishlist'
-              : 'Simpan ke wishlist',
-        ),
-        icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
-        onPressed: waiting || _busy || UserScope.maybeOf(context) == null
-            ? null
-            : _toggle,
-      );
-    },
+  Widget _heart({double size = 24, Color? color}) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 250),
+    switchInCurve: Curves.elasticOut,
+    transitionBuilder: (child, animation) =>
+        ScaleTransition(scale: animation, child: child),
+    child: Icon(
+      _saved ? Icons.favorite : Icons.favorite_border,
+      key: ValueKey(_saved),
+      size: size,
+      color: _saved ? GaiaColors.red : color,
+    ),
   );
+
+  @override
+  Widget build(BuildContext context) => widget.fullWidth
+      ? GaiaButton(
+          label: _busy ? 'Saving...' : (_saved ? 'Saved' : 'Save to wishlist'),
+          leadingIcon: _saved ? Icons.favorite : Icons.favorite_border,
+          onPressed: _busy ? null : _save,
+          backgroundColor: GaiaColors.green,
+        )
+      : IconButton(
+          tooltip: 'Simpan ke wishlist',
+          onPressed: _busy ? null : _save,
+          icon: _heart(),
+        );
 }
 
 class _ProductImage extends StatelessWidget {

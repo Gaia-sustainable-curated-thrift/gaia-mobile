@@ -5,6 +5,10 @@ import 'package:gaia_mobile/pages/product_page.dart';
 import 'package:gaia_mobile/services/product_api.dart';
 
 class _FakeProductApi extends ProductApi {
+  // Newest-first requests are served from the same fixed list in tests.
+  @override
+  Future<List<Product>> fetchNewest({int limit = 4}) => fetchProducts();
+
   @override
   Future<List<Product>> fetchProducts() async => const [
     Product(

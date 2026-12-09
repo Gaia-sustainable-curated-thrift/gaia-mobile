@@ -3,8 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gaia_mobile/models/product.dart';
 import 'package:gaia_mobile/pages/product_collection_page.dart';
 import 'package:gaia_mobile/services/product_api.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeProducts extends ProductApi {
+  // Newest-first requests are served from the same fixed list in tests.
+  @override
+  Future<List<Product>> fetchNewest({int limit = 4}) => fetchProducts();
+
   @override
   Future<({List<Product> products, bool offline})> fetchCatalog() async => (
     offline: false,
@@ -36,6 +41,8 @@ class FakeProducts extends ProductApi {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('Picked for you orders products by newest first', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

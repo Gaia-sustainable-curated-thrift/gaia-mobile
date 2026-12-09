@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_motion.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/product_api.dart';
@@ -36,7 +37,7 @@ class _ProductHomePageState extends State<ProductHomePage> {
   @override
   void initState() {
     super.initState();
-    _products = (widget.api ?? ProductApi()).fetchProducts();
+    _products = (widget.api ?? ProductApi()).fetchNewest();
   }
 
   @override
@@ -166,7 +167,7 @@ class _ProductHomePageState extends State<ProductHomePage> {
                                     TextButton(
                                       onPressed: () => setState(() {
                                         _products = (widget.api ?? ProductApi())
-                                            .fetchProducts();
+                                            .fetchNewest();
                                       }),
                                       child: const Text('Coba lagi'),
                                     ),
@@ -207,7 +208,7 @@ class _ProductHomePageState extends State<ProductHomePage> {
                                         setState(() {
                                           _products =
                                               (widget.api ?? ProductApi())
-                                                  .fetchProducts();
+                                                  .fetchNewest();
                                         });
                                       },
                                     ),
@@ -350,7 +351,7 @@ class _Categories extends StatelessWidget {
       ),
       const SizedBox(height: 24),
       GridView.count(
-        crossAxisCount: 2,
+        crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 4 : 2,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 16,
@@ -516,8 +517,12 @@ class _HomeProductCard extends StatelessWidget {
     Future<void> openDetail() async {
       final changed = await Navigator.push<bool>(
         context,
-        MaterialPageRoute(
-          builder: (_) => ProductDetailPage(product: product, api: api),
+        gaiaPageRoute(
+          (_) => ProductDetailPage(
+            product: product,
+            api: api,
+            heroTag: productHeroTag(product.id),
+          ),
         ),
       );
       if (changed == true) onChanged();
@@ -528,9 +533,10 @@ class _HomeProductCard extends StatelessWidget {
       subtitle: conditionLabel(product.condition),
       price: 'Rp$price',
       imageUrl: product.imageUrl,
+      heroTag: productHeroTag(product.id),
       onTap: openDetail,
       actionLabel: 'Add to bag',
-      onAction: () => addProductToBag(context, product),
+      onAdd: () => addProductToBag(context, product),
     );
   }
 }

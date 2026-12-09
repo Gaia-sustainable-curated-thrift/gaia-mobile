@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_motion.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/product_api.dart';
@@ -34,8 +35,13 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
   final _maxPrice = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   late Future<List<Product>> _products;
+  late final ProductApi _api = widget.api ?? ProductApi();
+  // Last loaded results stay on screen while a new server query is running,
+  // and gender support is remembered even when a query returns nothing.
+  List<Product>? _lastProducts;
+  bool _supportsDepartment = false;
   Timer? _debounce;
-  String _query = '';
+  String _queryText = '';
   bool _expanded = false;
   final Set<String> _categories = {};
   final Set<String> _conditions = {};
@@ -49,9 +55,24 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
   @override
   void initState() {
     super.initState();
-    _query = widget.initialQuery.trim();
-    _search.text = _query;
-    _products = (widget.api ?? ProductApi()).fetchProducts();
+    _queryText = widget.initialQuery.trim();
+    _search.text = _queryText;
+    _products = _fetch();
+  }
+
+  /// Search text, price, condition and gender are filtered by the server.
+  Future<List<Product>> _fetch() => _api.searchProducts(
+    query: _queryText,
+    departments: _appliedDepartments,
+    conditions: _appliedConditions,
+    minPrice: _appliedMin,
+    maxPrice: _appliedMax,
+  );
+
+  void _reload() {
+    setState(() {
+      _products = _fetch();
+    });
   }
 
   @override
@@ -73,6 +94,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
       _appliedMin = _parsePrice(_minPrice.text);
       _appliedMax = _parsePrice(_maxPrice.text);
       _expanded = false;
+      _products = _fetch();
     });
   }
 
@@ -88,6 +110,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
       _appliedDepartments.clear();
       _appliedMin = null;
       _appliedMax = null;
+      _products = _fetch();
     });
   }
 
@@ -113,7 +136,9 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                 onSearchChanged: (value) {
                   _debounce?.cancel();
                   _debounce = Timer(const Duration(milliseconds: 300), () {
-                    if (mounted) setState(() => _query = value.trim());
+                    if (!mounted) return;
+                    _queryText = value.trim();
+                    _reload();
                   });
                 },
               ),
@@ -127,31 +152,37 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                     child: FutureBuilder<List<Product>>(
                       future: _products,
                       builder: (context, snapshot) {
-                        if (snapshot.connectionState != ConnectionState.done) {
+                        final waiting =
+                            snapshot.connectionState != ConnectionState.done;
+                        if (waiting && _lastProducts == null) {
                           return const Center(
                             child: CircularProgressIndicator(),
                           );
                         }
-                        if (snapshot.hasError) {
+                        if (!waiting && snapshot.hasError) {
                           return Column(
                             children: [
                               const Text('Produk belum bisa dimuat.'),
                               TextButton(
-                                onPressed: () => setState(() {
-                                  _products = (widget.api ?? ProductApi())
-                                      .fetchProducts();
-                                }),
+                                onPressed: _reload,
                                 child: const Text('Coba lagi'),
                               ),
                             ],
                           );
                         }
-                        final all = snapshot.data ?? [];
-                        final supportsDepartment = all.any(
-                          (p) =>
-                              p.department != null && p.department!.isNotEmpty,
-                        );
-                        final query = _query.toLowerCase();
+                        final all = waiting
+                            ? _lastProducts!
+                            : (snapshot.data ?? <Product>[]);
+                        if (!waiting) _lastProducts = all;
+                        _supportsDepartment =
+                            _supportsDepartment ||
+                            all.any(
+                              (p) =>
+                                  p.department != null &&
+                                  p.department!.isNotEmpty,
+                            );
+                        final supportsDepartment = _supportsDepartment;
+                        final query = _queryText.toLowerCase();
                         final results = all.where((p) {
                           final matchesQuery =
                               p.title.toLowerCase().contains(query) ||
@@ -177,11 +208,18 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (waiting)
+                              const Padding(
+                                padding: EdgeInsets.only(bottom: 12),
+                                child: LinearProgressIndicator(
+                                  color: GaiaColors.green,
+                                ),
+                              ),
                             if (results.isNotEmpty) ...[
                               Text(
-                                _query.isEmpty
+                                _queryText.isEmpty
                                     ? 'Search Results'
-                                    : 'Search Results for “$_query”',
+                                    : 'Search Results for “$_queryText”',
                                 style: GaiaText.heading,
                               ),
                               const SizedBox(height: 12),
@@ -218,10 +256,11 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                                   Future<void> open() async {
                                     final changed = await Navigator.push<bool>(
                                       context,
-                                      MaterialPageRoute(
-                                        builder: (_) => ProductDetailPage(
+                                      gaiaPageRoute(
+                                        (_) => ProductDetailPage(
                                           product: product,
                                           api: widget.api,
+                                          heroTag: productHeroTag(product.id),
                                         ),
                                       ),
                                     );
@@ -234,13 +273,14 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                                   }
 
                                   return GaiaProductCard(
+                                    heroTag: productHeroTag(product.id),
                                     title: product.title,
                                     subtitle: conditionLabel(product.condition),
                                     price: 'Rp$price',
                                     imageUrl: product.imageUrl,
                                     onTap: open,
                                     actionLabel: 'Add to bag',
-                                    onAction: () =>
+                                    onAdd: () =>
                                         addProductToBag(context, product),
                                   );
                                 },
@@ -443,7 +483,9 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
         Image.asset('assets/home/search_empty.png', width: 158, height: 151),
         const SizedBox(height: 32),
         Text(
-          _query.isEmpty ? 'No results found' : 'No result yet for\n“$_query”',
+          _queryText.isEmpty
+              ? 'No results found'
+              : 'No result yet for\n“$_queryText”',
           textAlign: TextAlign.center,
           style: GaiaText.heading.copyWith(color: GaiaColors.green),
         ),
