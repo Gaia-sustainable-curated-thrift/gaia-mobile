@@ -61,8 +61,6 @@ Seluruh data berasal dari endpoint Django REST Framework, bukan katalog statis d
 
 ## Tampilan aplikasi
 
-Cuplikan layar modul Product (dijalankan sebagai Flutter Web ukuran HP, terhubung ke backend Django).
-
 | Beranda | Kategori Women / Men |
 | :---: | :---: |
 | ![Beranda](docs/screenshots/product-home.jpg) | ![Kategori](docs/screenshots/product-categories.jpg) |
@@ -79,7 +77,6 @@ Cuplikan layar modul Product (dijalankan sebagai Flutter Web ukuran HP, terhubun
 | :---: | :---: |
 | ![Listing foto](docs/screenshots/product-listing-photos.jpg) | ![Listing detail](docs/screenshots/product-listing-details.jpg) |
 
-> Cuplikan layar modul User, Chat, Transaksi, dan Review dilengkapi oleh penanggung jawab masing-masing di `docs/screenshots/`. _(placeholder)_
 
 ## Alur integrasi data mobile dan web
 
@@ -679,8 +676,6 @@ Penanggung jawab: **Salma Maharani (2506586532)**.
 
 Modul ini menangani checkout dari shopping bag dan daftar pesanan, memakai endpoint `/api/transactions/` (default `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/transactions/`, dapat diganti dengan `GAIA_TRANSACTION_API_BASE_URL`). Kode Flutter ada di `lib/features/transaction/presentation/pages/transaction_page.dart`, `lib/features/transaction/data/transaction_api.dart`, dan `lib/features/transaction/domain/entities/transaction.dart`; checkout berkelompok dari bag ada di `lib/features/bag/presentation/pages/shopping_bag_page.dart`.
 
-_(Penjelasan fitur, kontrak API, dan pengujian modul Transaksi dilengkapi oleh penanggung jawab. placeholder)_
-
 ## Alur kerja Git
 
 Ketentuan kerja tim pada repositori ini:
@@ -703,17 +698,6 @@ Untuk membangun sendiri, lihat [Membangun APK](#5-membangun-apk).
 
 ## AI Disclosure
 
-_Bagian ini akan dilengkapi. (placeholder)_ Kerangka yang akan diisi:
-
-| Pertanyaan | Isi |
-| --- | --- |
-| Alat AI yang digunakan | _TODO_ |
-| Strategi prompt | _TODO_ |
-| Tujuan penggunaan | _TODO_ |
-| Keterbatasan AI yang ditemui | _TODO_ |
-| Perbaikan manual yang dilakukan | _TODO_ |
-
-Catatan yang sudah ada sebelumnya:
 
 OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode ditinjau serta diuji oleh pengembang; keputusan desain dan integrasi menjadi tanggung jawab tim. Catatan penggunaan AI khusus modul Review ada di bagian [Modul Review & Rating](#modul-review--rating).
 
