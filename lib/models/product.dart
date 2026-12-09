@@ -14,6 +14,8 @@ class Product {
     this.sellerReviewCount,
     this.wishlistCount,
     this.categoryId,
+    this.slug,
+    this.status = 'available',
   });
 
   final int id;
@@ -30,6 +32,8 @@ class Product {
   final int? sellerReviewCount;
   final int? wishlistCount;
   final int? categoryId;
+  final String? slug;
+  final String status;
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
     id: json['id'] as int,
@@ -46,6 +50,8 @@ class Product {
     sellerReviewCount: (json['seller_review_count'] as num?)?.toInt(),
     wishlistCount: (json['wishlist_count'] as num?)?.toInt(),
     categoryId: (json['category'] as num?)?.toInt(),
+    slug: json['slug'] as String?,
+    status: json['status'] as String? ?? 'available',
   );
 
   Map<String, dynamic> toCatalogJson() => {
@@ -60,5 +66,7 @@ class Product {
     'image_url': imageUrl,
     'created_at': createdAt?.toIso8601String(),
     'department': department,
+    'slug': slug,
+    'status': status,
   };
 }

@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'pages/product_home_page.dart';
 import 'pages/chat_page.dart';
 import 'pages/account_page.dart';
+import 'pages/user/account_sections.dart';
 import 'pages/product_listing_page.dart';
 import 'design_system/gaia_design.dart';
 import 'services/user_session.dart';
@@ -22,11 +25,27 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  final UserSession _session = UserSession();
+  final UserSession _session = UserSession(
+    storage: switch (defaultTargetPlatform) {
+      TargetPlatform.android ||
+      TargetPlatform.iOS when !kIsWeb => const FlutterSecureStorage(
+        iOptions: IOSOptions(
+          accessibility: KeychainAccessibility.first_unlock_this_device,
+        ),
+      ),
+      _ => null,
+    },
+  );
   late final BagService _bag = BagService(_session);
   final _navigatorKey = GlobalKey<NavigatorState>();
   final ValueNotifier<int> _selected = ValueNotifier(0);
   final _homeScroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _session.restore();
+  }
 
   @override
   void dispose() {
@@ -114,7 +133,7 @@ class _MainPageState extends State<MainPage> {
   // RepaintBoundary: saat tab bergeser di atasnya, Home tidak digambar ulang.
   late final Widget _home = RepaintBoundary(
     child: ProductHomePage(
-      onWishlist: () => widget.selected.value = 4,
+      onWishlist: () => openWishlist(context),
       onBag: () => openShoppingBag(context),
       scrollController: widget.homeScroll,
     ),

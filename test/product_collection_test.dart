@@ -11,30 +11,33 @@ class FakeProducts extends ProductApi {
   Future<List<Product>> fetchNewest({int limit = 4}) => fetchProducts();
 
   @override
-  Future<List<Product>> fetchProducts() async => [
-    Product(
-      id: 1,
-      title: 'Old item',
-      description: '',
-      price: 100,
-      condition: 'excellent',
-      categoryName: 'Tops',
-      sellerName: 'seller',
-      imageUrl: null,
-      createdAt: DateTime(2024),
-    ),
-    Product(
-      id: 2,
-      title: 'New item',
-      description: '',
-      price: 200,
-      condition: 'good',
-      categoryName: 'Tops',
-      sellerName: 'seller',
-      imageUrl: null,
-      createdAt: DateTime(2025),
-    ),
-  ];
+  Future<({List<Product> products, bool offline})> fetchCatalog() async => (
+    offline: false,
+    products: [
+      Product(
+        id: 1,
+        title: 'Old item',
+        description: '',
+        price: 100,
+        condition: 'excellent',
+        categoryName: 'Tops',
+        sellerName: 'seller',
+        imageUrl: null,
+        createdAt: DateTime(2024),
+      ),
+      Product(
+        id: 2,
+        title: 'New item',
+        description: '',
+        price: 200,
+        condition: 'good',
+        categoryName: 'Tops',
+        sellerName: 'seller',
+        imageUrl: null,
+        createdAt: DateTime(2025),
+      ),
+    ],
+  );
 }
 
 void main() {

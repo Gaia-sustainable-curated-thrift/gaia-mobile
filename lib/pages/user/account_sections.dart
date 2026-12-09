@@ -1,9 +1,31 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/gaia_theme.dart';
 import '../../models/wishlist_item.dart';
+import '../../services/product_api.dart';
+import '../../services/user_api.dart';
 import '../../services/user_session.dart';
+import '../product_page.dart';
 import 'account_forms.dart';
+import 'account_activity.dart';
+import 'account_email.dart';
 import 'user_page.dart';
+
+Future<void> openWishlist(BuildContext context) async {
+  final session = UserScope.of(context);
+  if (session.restoring) await session.restore();
+  if (!context.mounted) return;
+  if (session.user == null) {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const LoginPage(returnToPrevious: true),
+      ),
+    );
+  }
+  if (context.mounted && session.user != null) {
+    openUserPage(context, const WishlistPage());
+  }
+}
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -13,12 +35,26 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   Future<void>? _request;
+  String? _token;
+
+  Future<void> _openActivity(Widget page) async {
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => page));
+    if (!mounted) return;
+    final session = UserScope.of(context);
+    if (session.user != null) {
+      setState(() => _request = session.refreshProfile());
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (UserScope.of(context).user != null) {
-      _request ??= UserScope.of(context).refreshProfile();
-    }
+    final session = UserScope.of(context);
+    final token = session.api.token;
+    if (_token == token) return;
+    _token = token;
+    _request = token == null ? null : session.refreshProfile();
   }
 
   @override
@@ -47,33 +83,149 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
               );
             }
-            final avatar = user?.text('avatar_url') ?? '';
+            if (user == null) return const SizedBox.shrink();
+            final username = user.text('username');
+            final location = [
+              user.text('city'),
+              user.text('country'),
+            ].where((part) => part.isNotEmpty).join(', ');
             return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                UserAvatar(url: avatar),
-                const SizedBox(height: 16),
-                for (final entry in const {
-                  'full_name': 'Nama lengkap',
-                  'username': 'Username',
-                  'email': 'Email',
-                  'phone': 'Nomor telepon',
-                  'city': 'Kota',
-                  'country': 'Negara',
-                }.entries)
-                  ListTile(
-                    title: Text(entry.value),
-                    subtitle: Text(
-                      (user?.text(entry.key) ?? '').isEmpty
-                          ? 'Belum diisi'
-                          : user!.text(entry.key),
+                AccountPanel(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: GaiaTheme.soft,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              UserAvatar(
+                                url: user.text('avatar_url'),
+                                name: user.displayName,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AccountHeading(user.displayName),
+                                    if (username.isNotEmpty) Text('@$username'),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          FilledButton.icon(
+                            onPressed: () =>
+                                openUserPage(context, const EditProfilePage()),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: const Text('Edit profil'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Icon(
+                          user.emailVerified
+                              ? Icons.verified_outlined
+                              : Icons.mail_outline,
+                          color: GaiaTheme.oliveDark,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            user.emailVerified
+                                ? 'Email terverifikasi'
+                                : 'Email belum terverifikasi',
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (!user.emailVerified)
+                      TextButton(
+                        onPressed: () =>
+                            openUserPage(context, const VerifyEmailPage()),
+                        child: const Text('Verifikasi email'),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      openUserPage(context, const EditProfilePage()),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit profil'),
+                AccountPanel(
+                  title: 'Informasi pribadi',
+                  children: [
+                    for (final entry in const {
+                      'full_name': 'Nama lengkap',
+                      'username': 'Username',
+                      'email': 'Email',
+                      'phone': 'Nomor telepon',
+                    }.entries) ...[
+                      const Divider(height: 20),
+                      Text(
+                        entry.value,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        user.text(entry.key).isEmpty
+                            ? 'Belum diisi'
+                            : user.text(entry.key),
+                      ),
+                    ],
+                    const Divider(height: 20),
+                    Text(location.isEmpty ? 'Lokasi belum diisi' : location),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                AccountPanel(
+                  title: 'Aktivitas saya',
+                  children: [
+                    for (final (key, label, icon, page) in const [
+                      (
+                        'products',
+                        'Produk saya',
+                        Icons.checkroom_outlined,
+                        MyListingsPage(),
+                      ),
+                      (
+                        'orders',
+                        'Pesanan',
+                        Icons.receipt_long_outlined,
+                        AccountOrdersPage(),
+                      ),
+                      (
+                        'wishlist',
+                        'Wishlist',
+                        Icons.favorite_border,
+                        WishlistPage(),
+                      ),
+                    ]) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(icon),
+                        title: Text(label),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (user.activityCount(key) case final count?)
+                              Text('$count'),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        ),
+                        onTap: () => _openActivity(page),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             );
@@ -96,12 +248,18 @@ class _WishlistPageState extends State<WishlistPage> {
   bool _busy = false;
   String? _error;
   int? _undoId;
+  String? _token;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (UserScope.of(context).user != null) {
-      _request ??= UserScope.of(context).api.fetchWishlist(_page);
+    final session = UserScope.of(context);
+    if (session.api.token != _token) {
+      _token = session.api.token;
+      _page = 1;
+      _undoId = null;
+      _error = null;
+      _request = _token == null ? null : session.api.fetchWishlist(_page);
     }
   }
 
@@ -110,11 +268,25 @@ class _WishlistPageState extends State<WishlistPage> {
     setState(() {
       _page = page ?? _page;
       _error = null;
-      _request = api.fetchWishlist(_page);
+      _request = _fetch(api, _page);
     });
   }
 
-  Future<void> _mutate(int id, {bool restore = false}) async {
+  Future<WishlistResult> _fetch(UserApi api, int page) async {
+    final token = api.token;
+    try {
+      return await api.fetchWishlist(page);
+    } on UserApiException catch (error) {
+      if (page == 1 || error.statusCode != 404 || api.token != token) rethrow;
+      final result = await api.fetchWishlist(1);
+      if (mounted && api.token == token && _page == page) {
+        setState(() => _page = 1);
+      }
+      return result;
+    }
+  }
+
+  Future<void> _mutate(int id, {bool restore = false, int? page}) async {
     if (_busy) return;
     final api = UserScope.of(context).api;
     setState(() {
@@ -122,15 +294,50 @@ class _WishlistPageState extends State<WishlistPage> {
       _error = null;
     });
     try {
-      await api.request(
-        restore ? 'POST' : 'DELETE',
-        'wishlist/$id/${restore ? 'restore/' : ''}',
-      );
-      if (!mounted) return;
+      final token = api.token;
+      if (restore) {
+        await api.restoreFavorite(id);
+      } else {
+        await api.removeFavorite(id);
+      }
+      if (!mounted || api.token != token) return;
       setState(() => _undoId = restore ? null : id);
-      _load(1);
+      _load(page);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openProduct(WishlistItem item) async {
+    if (_busy) return;
+    final token = _token;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final api = ProductApi();
+      final id = item.productId;
+      final product = id != null
+          ? await api.fetchProduct(id)
+          : (await api.fetchProducts())
+                .where((product) => product.slug == item.productKey)
+                .firstOrNull;
+      if (!mounted || token != _token) return;
+      if (product == null) {
+        setState(() => _error = 'Produk ini sudah tidak tersedia di katalog.');
+        return;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => ProductDetailPage(product: product, api: api),
+        ),
+      );
+      if (mounted && token == _token) _load();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Detail produk belum bisa dimuat.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -167,34 +374,81 @@ class _WishlistPageState extends State<WishlistPage> {
           final data = snapshot.data;
           final rows = data?.items ?? [];
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (rows.isEmpty) ...[
-                const Icon(
-                  Icons.favorite_border,
-                  size: 64,
-                  color: Colors.green,
+              if (rows.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    '${data!.total} produk tersimpan',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Belum ada produk favorit. Simpan produk dari katalog Gaia.',
+              if (rows.isEmpty)
+                const AccountPanel(
+                  title: 'Belum ada favorit',
+                  children: [
+                    Text(
+                      'Simpan produk dari katalog untuk melihatnya lagi di sini.',
+                    ),
+                  ],
                 ),
-              ],
               for (final row in rows)
-                Card(
-                  child: ListTile(
-                    leading: _WishlistPhoto(url: row.imageUrl),
-                    title: Text(row.title),
-                    subtitle: Text(
-                      [
-                        row.formattedPrice,
-                        if (row.condition.isNotEmpty) row.condition,
-                      ].join(' · '),
-                    ),
-                    trailing: IconButton(
-                      tooltip: 'Hapus ${row.title}',
-                      icon: const Icon(Icons.favorite),
-                      onPressed: _busy ? null : () => _mutate(row.id),
-                    ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: AccountPanel(
+                    children: [
+                      Row(
+                        children: [
+                          _WishlistPhoto(url: row.imageUrl),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  row.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (row.condition.isNotEmpty)
+                                  Text(row.condition),
+                                Text(
+                                  row.formattedPrice,
+                                  style: const TextStyle(
+                                    color: GaiaTheme.oliveDark,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (row.productId != null ||
+                                    !row.hasProductReference &&
+                                        (row.productKey?.isNotEmpty ?? false))
+                                  TextButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _openProduct(row),
+                                    child: const Text('Lihat produk'),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Hapus ${row.title}',
+                            color: GaiaTheme.wine,
+                            icon: const Icon(Icons.favorite),
+                            onPressed: _busy
+                                ? null
+                                : () => _mutate(
+                                    row.id,
+                                    page: rows.length == 1 && _page > 1
+                                        ? _page - 1
+                                        : _page,
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               const SizedBox(height: 16),
@@ -245,7 +499,7 @@ class _WishlistPhoto extends StatelessWidget {
       child: ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: SizedBox.square(
-          dimension: 48,
+          dimension: 72,
           child: imageUrl == null || imageUrl.isEmpty
               ? placeholder
               : Image.network(
@@ -315,69 +569,83 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
       title: 'Pengaturan akun',
       requiresLogin: true,
       children: [
-        ListTile(
-          leading: const Icon(Icons.mark_email_unread_outlined),
-          title: const Text('Verifikasi email'),
-          subtitle: Text(
-            user?.emailVerified == true
-                ? 'Email terverifikasi'
-                : 'Email belum terverifikasi',
-          ),
-        ),
-        OutlinedButton(
-          onPressed: _busy || user?.emailVerified == true
-              ? null
-              : () => _run((session) async {
-                  final result = await session.api.request(
-                    'POST',
-                    'verify/resend/',
-                  );
-                  if (mounted) {
-                    setState(() => _message = result['detail'] as String);
-                  }
-                }),
-          child: const Text('Kirim ulang verifikasi'),
-        ),
-        OutlinedButton(
-          onPressed: _busy
-              ? null
-              : () => _run((session) => session.refreshProfile()),
-          child: const Text('Perbarui status email'),
-        ),
-        if (user?.hasPassword == true)
-          ListTile(
-            leading: const Icon(Icons.lock_outline),
-            title: const Text('Ganti password'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _busy
-                ? null
-                : () => openUserPage(context, const ChangePasswordPage()),
-          )
-        else ...[
-          const Text(
-            'Akun dengan login eksternal perlu konfirmasi email untuk dihapus.',
-          ),
-          GaiaWebButton(
-            enabled: !_busy,
-            path: '/accounts/delete/',
-            label: 'Kelola penghapusan akun di web',
-          ),
-        ],
-        const Divider(height: 32),
-        if (_message != null) Text(_message!),
-        if (_busy) const Center(child: CircularProgressIndicator()),
-        OutlinedButton(
-          onPressed: _busy ? null : _logout,
-          child: const Text('Keluar'),
+        AccountPanel(
+          title: 'Keamanan akun',
+          children: [
+            const Divider(height: 20),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.mail_outline),
+              title: Text(user?.text('email') ?? ''),
+              subtitle: Text(
+                user?.emailVerified == true
+                    ? 'Email terverifikasi'
+                    : 'Email belum terverifikasi',
+              ),
+            ),
+            if (user?.emailVerified != true) ...[
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => openUserPage(context, const VerifyEmailPage()),
+                child: const Text('Verifikasi email'),
+              ),
+            ],
+            const Divider(height: 20),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.lock_outline),
+              title: Text(
+                user?.hasPassword == true
+                    ? 'Ganti password'
+                    : 'Login eksternal',
+              ),
+              trailing: user?.hasPassword == true
+                  ? const Icon(Icons.chevron_right)
+                  : null,
+              onTap: _busy || user?.hasPassword != true
+                  ? null
+                  : () => openUserPage(context, const ChangePasswordPage()),
+            ),
+            const Divider(height: 20),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Sesi aktif'),
+              subtitle: Text(user?.displayName ?? ''),
+            ),
+            if (_message != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(_message!),
+              ),
+            if (_busy) const LinearProgressIndicator(),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: _busy ? null : _logout,
+              child: const Text('Keluar'),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
-        if (user?.hasPassword == true)
-          TextButton(
-            onPressed: _busy
-                ? null
-                : () => openUserPage(context, const DeleteAccountPage()),
-            child: const Text('Hapus akun'),
-          ),
+        AccountPanel(
+          title: 'Hapus akun',
+          children: [
+            const SizedBox(height: 8),
+            const Text('Akun dan data terkait akan dihapus permanen.'),
+            const SizedBox(height: 14),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: GaiaTheme.wine,
+                side: const BorderSide(color: GaiaTheme.wine),
+              ),
+              onPressed: _busy
+                  ? null
+                  : () => openUserPage(context, const DeleteAccountPage()),
+              child: const Text('Hapus akun'),
+            ),
+          ],
+        ),
       ],
     );
   }

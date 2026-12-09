@@ -404,24 +404,24 @@ class GaiaNavBar extends StatelessWidget {
   const GaiaNavBar({
     super.key,
     required this.onSearch,
-    required this.onWishlist,
+    this.onWishlist,
+    this.wishlistButton,
     required this.onBag,
     this.searchController,
     this.onSearchChanged,
     this.onSearchSubmitted,
     this.autofocus = false,
     this.onBack,
-    this.wishlistButton,
   });
   final VoidCallback onSearch;
-  final VoidCallback onWishlist;
+  final VoidCallback? onWishlist;
+  final Widget? wishlistButton;
   final VoidCallback onBag;
   final TextEditingController? searchController;
   final ValueChanged<String>? onSearchChanged;
   final ValueChanged<String>? onSearchSubmitted;
   final bool autofocus;
   final VoidCallback? onBack;
-  final Widget? wishlistButton;
   @override
   Widget build(BuildContext context) => Container(
     color: const Color(0xFFFEFEFE),
@@ -469,6 +469,20 @@ class GaiaNavBar extends StatelessWidget {
             ),
           ),
         ),
+        if (wishlistButton != null) ...[
+          const SizedBox(width: 8),
+          wishlistButton!,
+        ] else if (onWishlist != null) ...[
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Buka wishlist',
+            onPressed: onWishlist,
+            icon: const Icon(
+              Icons.favorite_border,
+              color: GaiaColors.greenDark,
+            ),
+          ),
+        ],
       ],
     ),
   );

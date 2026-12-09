@@ -3,17 +3,25 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/product.dart';
 import '../models/wishlist_item.dart';
 
 class UserApiException implements Exception {
-  const UserApiException(this.message, [this.statusCode]);
+  const UserApiException(
+    this.message, [
+    this.statusCode,
+    this.errors = const {},
+    this.retryAfter,
+  ]);
   final String message;
   final int? statusCode;
+  final Map<String, String> errors;
+  final int? retryAfter;
   @override
   String toString() => message;
 }
 
-/// Same Django users and account data as Gaia web. Tokens stay in memory only.
+/// Uses the same Django accounts and data as Gaia web.
 class UserApi {
   UserApi({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
@@ -27,9 +35,84 @@ class UserApi {
   final Uri _base;
   String? token;
   void Function()? onUnauthorized;
+  String get sessionStorageKey => 'gaia.mobile.session.$_base';
 
   Future<WishlistResult> fetchWishlist(int page) async =>
       WishlistResult.fromJson(await request('GET', 'wishlist/?page=$page'));
+
+  Future<Map<String, dynamic>> restoreProfile(String storedToken) => _send(
+    http.Request('GET', _base.resolve('me/')),
+    authorization: storedToken,
+  );
+
+  Future<
+    ({
+      List<Product> items,
+      bool hasNext,
+      bool hasPrevious,
+      Map<String, int> totals,
+    })
+  >
+  fetchMyProducts(int page, String status) async {
+    final query = Uri(
+      queryParameters: {
+        'page': '$page',
+        if (status.isNotEmpty) 'status': status,
+      },
+    ).query;
+    final data = await request('GET', 'products/?$query');
+    final rows = data['results'];
+    if (rows is! List) {
+      throw const UserApiException('Format daftar produk tidak sesuai.');
+    }
+    final totals = data['totals'];
+    return (
+      items: [
+        for (final row in rows) Product.fromJson(row as Map<String, dynamic>),
+      ],
+      hasNext: data['next'] != null,
+      hasPrevious: data['previous'] != null,
+      totals: {
+        if (totals is Map<String, dynamic>)
+          for (final key in ['all', 'available', 'sold'])
+            if (totals[key] is int) key: totals[key] as int,
+      },
+    );
+  }
+
+  Future<WishlistItem?> findFavorite(int productId, String productKey) async {
+    try {
+      final result = await request('GET', 'wishlist/products/$productId/');
+      final item = result['item'];
+      return item is Map<String, dynamic> ? WishlistItem.fromJson(item) : null;
+    } on UserApiException catch (error) {
+      // Installations on the previous API can still read their existing wishlist.
+      if (error.statusCode != 404 && error.statusCode != 405) rethrow;
+    }
+    final requestToken = token;
+    for (var page = 1; token == requestToken && requestToken != null; page++) {
+      final result = await fetchWishlist(page);
+      if (token != requestToken) return null;
+      for (final item in result.items) {
+        if (item.productKey == productKey) return item;
+      }
+      if (!result.hasNext) return null;
+    }
+    return null;
+  }
+
+  Future<WishlistItem> addFavorite(int productId) async =>
+      WishlistItem.fromJson(
+        await request('POST', 'wishlist/products/$productId/'),
+      );
+
+  Future<void> removeFavorite(int itemId) async {
+    await request('DELETE', 'wishlist/$itemId/');
+  }
+
+  Future<void> restoreFavorite(int itemId) async {
+    await request('POST', 'wishlist/$itemId/restore/');
+  }
 
   Future<Map<String, dynamic>> request(
     String method,
@@ -56,8 +139,11 @@ class UserApi {
     return _send(request);
   }
 
-  Future<Map<String, dynamic>> _send(http.BaseRequest request) async {
-    final requestToken = token;
+  Future<Map<String, dynamic>> _send(
+    http.BaseRequest request, {
+    String? authorization,
+  }) async {
+    final requestToken = authorization ?? token;
     request.followRedirects = false;
     request.headers['Accept'] = 'application/json';
     if (requestToken != null) {
@@ -68,6 +154,7 @@ class UserApi {
         return http.Response.fromStream(await _client.send(request));
       })().timeout(const Duration(seconds: 20));
       if (response.statusCode == 401 &&
+          authorization == null &&
           requestToken != null &&
           token == requestToken) {
         onUnauthorized?.call();
@@ -78,23 +165,33 @@ class UserApi {
             ? <String, dynamic>{}
             : jsonDecode(utf8.decode(response.bodyBytes));
       } on FormatException {
-        throw const UserApiException(
+        throw UserApiException(
           'API User belum tersedia atau server tidak mengirim JSON. Coba lagi nanti.',
+          response.statusCode,
         );
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final message = body is Map
-            ? body.entries
-                  .map((entry) {
-                    final value = entry.value;
-                    final text = value is List ? value.join(' ') : '$value';
-                    return entry.key == 'detail' || entry.key == '__all__'
-                        ? text
-                        : '${entry.key}: $text';
-                  })
-                  .join('\n')
-            : 'Permintaan gagal (${response.statusCode}).';
-        throw UserApiException(message, response.statusCode);
+        final errors = <String, String>{
+          if (body is Map)
+            for (final entry in body.entries)
+              if (entry.value is String || entry.value is List)
+                entry.key.toString(): entry.value is List
+                    ? (entry.value as List).join(' ')
+                    : entry.value as String,
+        };
+        final message =
+            errors['detail'] ??
+            errors['__all__'] ??
+            errors['non_field_errors'] ??
+            (errors.isEmpty
+                ? 'Permintaan gagal (${response.statusCode}).'
+                : errors.values.join('\n'));
+        throw UserApiException(
+          message,
+          response.statusCode,
+          errors,
+          int.tryParse(response.headers['retry-after'] ?? ''),
+        );
       }
       if (body is! Map<String, dynamic>) {
         throw const UserApiException('Format respons akun tidak sesuai.');

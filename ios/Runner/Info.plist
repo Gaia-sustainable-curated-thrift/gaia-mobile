@@ -28,6 +28,15 @@
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pilih foto untuk ditampilkan di profil Gaia.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(GAIA_GOOGLE_IOS_REVERSED_CLIENT_ID)</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
