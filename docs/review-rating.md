@@ -7,6 +7,7 @@ Keisha Janice Maulina Napitupulu — 2506551232.
 Ada dua layar: daftar review dan form tambah/edit. Fitur inti adalah membaca
 review/rating, menambah review dari pesanan selesai, mengedit review sendiri,
 dan menghapus dengan konfirmasi. Semua data berasal dari API Django.
+Pada navigasi terbaru, buka Account/Akun → Review & Rating untuk masuk ke modul ini.
 Backend website tetap memiliki fitur lamanya; Flutter berfokus pada CRUD inti.
 
 Rancangan dua layar ada di [wireframe](review-wireframe.svg). Tampilan mobile
@@ -77,7 +78,7 @@ di Flutter saja tidak cukup untuk menjaga hak akses.
 | Event handling | Memilih tab/halaman, memilih pesanan/rating, submit, edit, hapus, retry, dan konfirmasi. |
 | Request asinkron | Method `Future` dengan `async/await` di `ReviewApi`. |
 | Parsing dan penampilan JSON | `fromJson` pada model; `FutureBuilder` dan kartu review pada halaman. |
-| Integrasi aplikasi | Tab Review yang sudah ada memakai `UserSession` bersama; kode modul anggota lain tidak diedit. |
+| Integrasi aplikasi | Menu Account/Akun membuka Review & Rating, yang memakai `UserSession` bersama. |
 
 ## Pemetaan rubrik BRP dari screenshot
 
@@ -126,7 +127,8 @@ halaman pada base URL sendiri, bukan mengikuti tautan ke host lain.
 
 ## Latihan demo dan live coding
 
-1. Sebagai guest, tunjukkan review dan rating; tidak ada tombol tulis/edit/hapus.
+1. Buka Account/Akun → Review & Rating sebagai guest; tunjukkan review dan rating
+   tanpa tombol tulis/edit/hapus.
 2. Login buyer melalui Akun. Pilih Tulis review dan coba submit kosong untuk
    memperlihatkan validasi input.
 3. Pilih pesanan selesai, isi rating/judul/komentar, dan simpan. Jelaskan bahwa
@@ -162,8 +164,13 @@ flutter test --no-pub --concurrency=1
 ```
 
 Tes Flutter menggunakan respons API uji. Backend memakai database pengujian
-terpisah. Sebanyak 108 tes modul reviews backend dan 30 tes Flutter lulus pada
-pemeriksaan lokal, serta analyzer Flutter tidak menemukan masalah.
+terpisah. Pemeriksaan backend sebelumnya meluluskan 108 tes modul reviews.
+Pada 9 Desember 2026, seluruh 65 tes Flutter lulus, termasuk 19 tes khusus Review,
+dan analyzer Flutter tidak menemukan masalah.
+
+Penanganan sesi mengikuti pesan backend mobile yang baru. Jika server menyatakan
+sesi berakhir, token dan akun dibersihkan melalui `UserSession`, lalu daftar
+review publik dimuat kembali. Error izin edit/hapus tidak dianggap logout.
 
 Tes pemulihan data mencakup Coba lagi setelah daftar pesanan kosong, retry
 halaman pesanan berikutnya tanpa menghapus pilihan, serta kembali ke halaman

@@ -25,7 +25,7 @@
     <text x="20" y="530" class="small">Loading / Error + Coba lagi / Data</text>
     <text x="20" y="555" class="small">Hapus memerlukan konfirmasi.</text>
     <path d="M0 585H380" stroke="#d5dfd2"/>
-    <text x="20" y="623" class="small">Produk · Transaksi · Chat · Akun · Review</text>
+    <text x="20" y="623" class="small">Account/Akun → Review &amp; Rating</text>
   </g>
   <g transform="translate(480 105)">
     <rect width="380" height="650" rx="22" class="frame"/>

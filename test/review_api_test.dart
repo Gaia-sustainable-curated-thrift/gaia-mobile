@@ -121,12 +121,14 @@ void main() {
   );
 
   test('invalid token expires session but ownership denial does not', () async {
-    for (final detail in [
-      'Invalid token.',
-      'Only the author can edit this review.',
-    ]) {
+    for (final entry in {
+      'Invalid token.': true,
+      'Sesi berakhir. Silakan masuk lagi.': true,
+      'Only the author can edit this review.': false,
+      'Anda tidak memiliki izin untuk mengubah review ini.': false,
+    }.entries) {
       final api = ReviewApi(
-        client: MockClient((_) async => json({'detail': detail}, 403)),
+        client: MockClient((_) async => json({'detail': entry.key}, 403)),
       );
       addTearDown(api.close);
       await expectLater(
@@ -135,7 +137,7 @@ void main() {
           isA<ReviewApiException>().having(
             (error) => error.sessionExpired,
             'sessionExpired',
-            detail == 'Invalid token.',
+            entry.value,
           ),
         ),
       );

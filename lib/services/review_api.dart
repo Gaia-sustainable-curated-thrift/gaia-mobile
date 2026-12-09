@@ -93,10 +93,12 @@ class ReviewApi {
           : jsonDecode(utf8.decode(response.bodyBytes));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final detail = body is Map ? '${body['detail'] ?? ''}' : '';
+        final authDetail = detail.trim().toLowerCase();
         final expired =
             response.statusCode == 401 ||
             (response.statusCode == 403 &&
-                detail.toLowerCase().contains('token'));
+                (authDetail.contains('token') ||
+                    authDetail.startsWith('sesi berakhir.')));
         final message = expired
             ? 'Sesi berakhir. Silakan masuk kembali melalui Akun.'
             : body is Map

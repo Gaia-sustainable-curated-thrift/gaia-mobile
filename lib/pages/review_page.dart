@@ -214,7 +214,7 @@ class _ReviewPageState extends State<ReviewPage> {
                         SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Masuk melalui tab Akun untuk menulis atau mengelola review.',
+                            'Masuk melalui menu Account untuk menulis atau mengelola review.',
                             style: TextStyle(
                               color: GaiaTheme.oliveDark,
                               fontSize: 12,
