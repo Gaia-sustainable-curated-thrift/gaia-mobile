@@ -16,6 +16,7 @@ abstract final class ProductMapper {
     condition: json['condition'] as String? ?? 'good',
     categoryName: json['category_name'] as String? ?? 'Uncategorized',
     sellerName: json['seller_name'] as String? ?? 'GAIA seller',
+    sellerId: (json['seller_id'] as num?)?.toInt(),
     imageUrl: json['image_url'] as String?,
     createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     department: json['department'] as String?,

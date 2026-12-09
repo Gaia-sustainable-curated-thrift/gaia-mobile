@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/routing/gaia_routes.dart';
-
 import '../../domain/entities/transaction.dart';
 import '../../data/transaction_api.dart';
 import '../../domain/repositories/transaction_repository.dart';
 import '../../domain/usecases/get_transactions.dart';
 import '../../../user/data/user_session.dart';
 import '../../../../core/design_system/gaia_design.dart';
+import '../../../../core/design_system/gaia_format.dart';
+import '../../../../core/routing/gaia_routes.dart';
 
 import 'package:flutter/services.dart';
 
@@ -148,23 +148,6 @@ class _TransactionPageState extends State<TransactionPage> {
     super.dispose();
   }
 
-  String _formatPrice(int price) {
-    final digits = price.toString();
-    final buffer = StringBuffer();
-
-    for (int i = 0; i < digits.length; i++) {
-      buffer.write(digits[i]);
-
-      final remaining = digits.length - i - 1;
-
-      if (remaining > 0 && remaining % 3 == 0) {
-        buffer.write('.');
-      }
-    }
-
-    return 'Rp$buffer';
-  }
-
   String _formatDate(DateTime? date) {
     if (date == null) return '-';
 
@@ -187,7 +170,7 @@ class _TransactionPageState extends State<TransactionPage> {
         padding: EdgeInsets.only(top: 8),
         child: Text(
           'Waktu pembayaran habis. Memperbarui status...',
-          style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
+          style: TextStyle(color: GaiaColors.red, fontWeight: FontWeight.w600),
         ),
       );
     }
@@ -204,18 +187,18 @@ class _TransactionPageState extends State<TransactionPage> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color.fromRGBO(255, 152, 0, 0.12),
+        color: GaiaColors.redLight,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         children: [
-          const Icon(Icons.timer_outlined, color: Colors.deepOrange, size: 20),
+          const Icon(Icons.timer_outlined, color: GaiaColors.red, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               'Selesaikan pembayaran dalam $countdown',
               style: const TextStyle(
-                color: Colors.deepOrange,
+                color: GaiaColors.red,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -283,6 +266,12 @@ class _TransactionPageState extends State<TransactionPage> {
 
           return Card(
             margin: const EdgeInsets.only(bottom: 14),
+            elevation: 0,
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              side: const BorderSide(color: GaiaColors.greenHover),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -292,7 +281,7 @@ class _TransactionPageState extends State<TransactionPage> {
                     children: [
                       const Icon(
                         Icons.receipt_long_outlined,
-                        color: Colors.green,
+                        color: GaiaColors.greenDark,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -304,7 +293,7 @@ class _TransactionPageState extends State<TransactionPage> {
                       Text(
                         _formatDate(transaction.date),
                         style: const TextStyle(
-                          color: Colors.grey,
+                          color: GaiaColors.greenDark,
                           fontSize: 12,
                         ),
                       ),
@@ -335,24 +324,37 @@ class _TransactionPageState extends State<TransactionPage> {
                           children: [
                             Text(
                               transaction.title,
-                              style: const TextStyle(
+                              style: GaiaText.body.copyWith(
                                 fontWeight: FontWeight.w600,
-                                fontSize: 16,
                               ),
                             ),
                             if (transaction.condition.isNotEmpty) ...[
                               const SizedBox(height: 4),
                               Text(
                                 transaction.condition,
-                                style: const TextStyle(color: Colors.grey),
+                                style: const TextStyle(
+                                  color: GaiaColors.greenDark,
+                                ),
                               ),
                             ],
                             const SizedBox(height: 8),
-                            Text(
-                              _statusLabel(transaction.status),
-                              style: const TextStyle(
-                                color: Colors.green,
-                                fontWeight: FontWeight.w600,
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: GaiaColors.greenLight,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                child: Text(
+                                  _statusLabel(transaction.status),
+                                  style: GaiaText.body.copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
                             _buildCountdown(transaction),
@@ -362,8 +364,8 @@ class _TransactionPageState extends State<TransactionPage> {
                     ],
                   ),
                   const Divider(height: 24),
-                  Text('Subtotal: ${_formatPrice(transaction.subtotal)}'),
-                  Text('Pengiriman: ${_formatPrice(transaction.shipping)}'),
+                  Text('Subtotal: ${formatRupiah(transaction.subtotal)}'),
+                  Text('Pengiriman: ${formatRupiah(transaction.shipping)}'),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -373,10 +375,10 @@ class _TransactionPageState extends State<TransactionPage> {
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       Text(
-                        _formatPrice(transaction.total),
+                        formatRupiah(transaction.total),
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.green,
+                          color: GaiaColors.greenDark,
                         ),
                       ),
                     ],
@@ -385,7 +387,7 @@ class _TransactionPageState extends State<TransactionPage> {
                     const SizedBox(height: 8),
                     Text(
                       'Pembayaran: ${transaction.paymentMethod}',
-                      style: const TextStyle(color: Colors.grey),
+                      style: const TextStyle(color: GaiaColors.greenDark),
                     ),
                   ],
 
@@ -437,9 +439,12 @@ class _TransactionPageState extends State<TransactionPage> {
                   ],
                   const SizedBox(height: 12),
                   TextButton.icon(
-                    onPressed: () => context.push<void>(
-                      GaiaRoutes.transaction(transaction.id),
-                    ),
+                    onPressed: () async {
+                      await context.push<void>(
+                        GaiaRoutes.transaction(transaction.id),
+                      );
+                      if (mounted) await _loadTransactions(_loadedToken);
+                    },
                     icon: const Icon(Icons.receipt_long_outlined),
                     label: const Text('Detail pesanan'),
                   ),
@@ -457,10 +462,13 @@ class _TransactionPageState extends State<TransactionPage> {
       width: 76,
       height: 76,
       decoration: BoxDecoration(
-        color: Colors.grey.shade200,
+        color: GaiaColors.greenLight,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Icon(Icons.shopping_bag_outlined, color: Colors.grey),
+      child: const Icon(
+        Icons.shopping_bag_outlined,
+        color: GaiaColors.greenDark,
+      ),
     );
   }
 
@@ -476,17 +484,14 @@ class _TransactionPageState extends State<TransactionPage> {
                 Icon(
                   Icons.receipt_long_outlined,
                   size: 72,
-                  color: Colors.grey.shade400,
+                  color: GaiaColors.green,
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Belum ada transaksi',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
+                const Text('Belum ada transaksi', style: GaiaText.heading),
                 const SizedBox(height: 8),
                 const Text(
                   'Transaksi kamu akan muncul di sini.',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: GaiaColors.greenDark),
                 ),
               ],
             ),
@@ -505,8 +510,11 @@ class _TransactionPageState extends State<TransactionPage> {
         children: [
           const TabBar(
             isScrollable: true,
-            labelColor: Colors.green,
-            unselectedLabelColor: Colors.grey,
+            tabAlignment: TabAlignment.start,
+            labelStyle: GaiaText.button,
+            indicatorColor: GaiaColors.greenDark,
+            labelColor: GaiaColors.greenDark,
+            unselectedLabelColor: GaiaColors.green,
             tabs: [
               Tab(text: 'Semua'),
               Tab(text: 'Menunggu'),
@@ -528,14 +536,19 @@ class _TransactionPageState extends State<TransactionPage> {
                           const Icon(
                             Icons.error_outline,
                             size: 48,
-                            color: Colors.grey,
+                            color: GaiaColors.greenDark,
                           ),
                           const SizedBox(height: 12),
                           Text(_error!, textAlign: TextAlign.center),
                           const SizedBox(height: 16),
-                          ElevatedButton(
-                            onPressed: () => _loadTransactions(_loadedToken),
-                            child: const Text('Coba lagi'),
+                          GaiaButton(
+                            label: _loadedToken == null ? 'Masuk' : 'Coba lagi',
+                            onPressed: _loadedToken == null
+                                ? () => context.push<void>(
+                                    GaiaRoutes.login,
+                                    extra: true,
+                                  )
+                                : () => _loadTransactions(_loadedToken),
                           ),
                         ],
                       ),

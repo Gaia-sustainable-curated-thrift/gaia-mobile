@@ -30,6 +30,8 @@ class TransactionMapper {
       address: json['address']?.toString() ?? '',
       canChatSeller: json['can_chat_seller'] == true,
       canReview: json['can_review'] == true,
+      canCancel: json['can_cancel'] == true,
+      canComplete: json['can_complete'] == true,
     );
   }
 }

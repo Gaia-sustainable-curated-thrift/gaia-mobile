@@ -7,10 +7,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/design_system/gaia_design.dart';
 import '../../../../core/design_system/gaia_format.dart';
 import '../../../product/domain/entities/product.dart';
+import '../../../product/presentation/pages/product_page.dart';
 import '../../../product/presentation/product_labels.dart';
 import '../../../transaction/data/transaction_api.dart';
 import '../../../user/data/user_session.dart';
 import '../state/bag_service.dart';
+import 'checkout_dialogs.dart';
 
 /// Isi shopping bag (bottom sheet): daftar barang, tombol Remove dengan Undo,
 /// dan Checkout.
@@ -166,252 +168,88 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
       return;
     }
 
-    final formKey = GlobalKey<FormState>();
-    final recipientController = TextEditingController();
-    final phoneController = TextEditingController();
-    final addressController = TextEditingController();
-    final cityController = TextEditingController();
-    final postalCodeController = TextEditingController();
-    final countryController = TextEditingController(text: 'Indonesia');
-
-    String paymentMethod = 'bank_transfer';
+    var draft = <String, String>{};
+    var fieldErrors = <String, String>{};
+    var needsAddress = true;
+    String? priceNotice;
 
     try {
-      final values = await showDialog<Map<String, String>>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Alamat Pengiriman'),
-            content: SingleChildScrollView(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      controller: recipientController,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama penerima',
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Nama penerima wajib diisi'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: phoneController,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Nomor HP'),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Nomor HP wajib diisi'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: addressController,
-                      decoration: const InputDecoration(
-                        labelText: 'Alamat lengkap',
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Alamat wajib diisi'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: cityController,
-                      decoration: const InputDecoration(labelText: 'Kota'),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Kota wajib diisi'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: postalCodeController,
-                      decoration: const InputDecoration(labelText: 'Kode pos'),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Kode pos wajib diisi'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: countryController,
-                      decoration: const InputDecoration(labelText: 'Negara'),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Negara wajib diisi'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<String>(
-                      initialValue: paymentMethod,
-                      decoration: const InputDecoration(
-                        labelText: 'Metode pembayaran',
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'bank_transfer',
-                          child: Text('Bank Transfer'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'e_wallet',
-                          child: Text('E-Wallet'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'cod',
-                          child: Text('Cash on Delivery (COD)'),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() {
-                            paymentMethod = value;
-                          });
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  if (!formKey.currentState!.validate()) return;
+      while (mounted && currentSession?.api.token == token) {
+        if (needsAddress) {
+          final values = await showCheckoutAddress(context, draft, fieldErrors);
+          if (!mounted || values == null) return;
+          draft = values;
+          fieldErrors = {};
+          needsAddress = false;
+        }
 
-                  Navigator.pop(dialogContext, {
-                    'recipient': recipientController.text.trim(),
-                    'phone': phoneController.text.trim(),
-                    'address': addressController.text.trim(),
-                    'city': cityController.text.trim(),
-                    'postal_code': postalCodeController.text.trim(),
-                    'country': countryController.text.trim(),
-                    'payment_method': paymentMethod,
-                  });
-                },
-                child: const Text('Lanjutkan Checkout'),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      if (!mounted || values == null) return;
-
-      final bag = BagScope.maybeOf(context);
-      if (bag == null || currentSession?.api.token != token) return;
-      final checkoutItems = await bag.refresh();
-      if (!mounted || currentSession?.api.token != token) return;
-      setState(() => _local = List.of(checkoutItems));
-
-      if (checkoutItems.isEmpty) {
-        pageMessenger?.showSnackBar(
-          const SnackBar(content: Text('Keranjang masih kosong.')),
-        );
-        return;
-      }
-      if (checkoutItems.any((product) => product.checkoutPrice == null)) {
-        pageMessenger?.showSnackBar(
-          const SnackBar(
-            content: Text('Harga checkout belum tersedia. Coba lagi nanti.'),
-          ),
-        );
-        return;
-      }
-      final prices = {
-        for (final product in checkoutItems) product.id: product.checkoutPrice!,
-      };
-      final checkoutTotal = prices.values.fold(0, (sum, price) => sum + price);
-
-      final paymentLabel = switch (values['payment_method']) {
-        'bank_transfer' => 'Bank Transfer',
-        'e_wallet' => 'E-Wallet',
-        'cod' => 'Cash on Delivery (COD)',
-        _ => values['payment_method'] ?? '-',
-      };
-
-      if (!mounted) return;
-
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Konfirmasi Pesanan'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Periksa kembali semua barang sebelum membuat pesanan:',
-                ),
-                const SizedBox(height: 12),
-                ...checkoutItems.map(
-                  (product) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: Text(product.title)),
-                        const SizedBox(width: 12),
-                        Text(formatRupiah(prices[product.id]!, space: true)),
-                      ],
-                    ),
-                  ),
-                ),
-                const Divider(),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Total pembayaran'),
-                    Text(
-                      formatRupiah(checkoutTotal, space: true),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text('Metode pembayaran: $paymentLabel'),
-                const SizedBox(height: 8),
-                Text('Penerima: ${values['recipient']}'),
-                Text('Alamat: ${values['address']}, ${values['city']}'),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Kembali'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Konfirmasi Pesanan'),
-            ),
-          ],
-        ),
-      );
-
-      if (!mounted || confirmed != true || currentSession?.api.token != token) {
-        return;
-      }
-
-      final api = TransactionApi();
-      try {
-        await api.checkout(token, values, prices);
+        final bag = BagScope.maybeOf(context);
+        if (bag == null || currentSession?.api.token != token) return;
+        final checkoutItems = await bag.refresh();
         if (!mounted || currentSession?.api.token != token) return;
-        _reload();
-        pageMessenger?.showSnackBar(
-          const SnackBar(
-            content: Text('Checkout berhasil! Pesananmu sudah dibuat.'),
-          ),
+        setState(() => _local = List.of(checkoutItems));
+
+        if (checkoutItems.isEmpty) {
+          pageMessenger?.showSnackBar(
+            const SnackBar(content: Text('Keranjang masih kosong.')),
+          );
+          return;
+        }
+        if (checkoutItems.any((product) => product.checkoutPrice == null)) {
+          pageMessenger?.showSnackBar(
+            const SnackBar(
+              content: Text('Harga checkout belum tersedia. Coba lagi nanti.'),
+            ),
+          );
+          return;
+        }
+        final prices = {
+          for (final product in checkoutItems)
+            product.id: product.checkoutPrice!,
+        };
+        final confirmed = await showCheckoutConfirmation(
+          context,
+          items: checkoutItems,
+          prices: prices,
+          address: draft,
+          priceNotice: priceNotice,
         );
-      } on TransactionApiException catch (error) {
-        if (mounted && error.refreshBag) _reload();
-        rethrow;
-      } finally {
-        api.close();
+
+        if (!mounted ||
+            confirmed == null ||
+            currentSession?.api.token != token) {
+          return;
+        }
+        if (!confirmed) {
+          needsAddress = true;
+          continue;
+        }
+
+        final api = TransactionApi();
+        try {
+          await api.checkout(token, draft, prices);
+          if (!mounted || currentSession?.api.token != token) return;
+          _reload();
+          pageMessenger?.showSnackBar(
+            const SnackBar(
+              content: Text('Checkout berhasil! Pesananmu sudah dibuat.'),
+            ),
+          );
+          return;
+        } on TransactionApiException catch (error) {
+          if (error.fieldErrors.isNotEmpty) {
+            fieldErrors = error.fieldErrors;
+            needsAddress = true;
+            continue;
+          }
+          if (error.refreshBag) {
+            priceNotice = error.message;
+            continue;
+          }
+          rethrow;
+        } finally {
+          api.close();
+        }
       }
     } catch (error) {
       if (!mounted) return;
@@ -419,13 +257,6 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
       pageMessenger?.showSnackBar(
         SnackBar(content: Text('Gagal melakukan checkout: $error')),
       );
-    } finally {
-      recipientController.dispose();
-      phoneController.dispose();
-      addressController.dispose();
-      cityController.dispose();
-      postalCodeController.dispose();
-      countryController.dispose();
     }
   }
 
@@ -562,7 +393,14 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                                       color: Colors.white,
                                     ),
                                   ),
-                                  child: _itemRow(item),
+                                  child: InkWell(
+                                    onTap: () {
+                                      Navigator.of(context).pop();
+                                      openProductDetail(context, item);
+                                    },
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: _itemRow(item),
+                                  ),
                                 );
                               },
                             );

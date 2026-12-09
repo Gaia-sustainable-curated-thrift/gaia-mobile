@@ -14,6 +14,23 @@ http.Response json(Object body, [int status = 200]) => http.Response(
 
 void main() {
   test(
+    'seller reviews query only the selected seller and keep pagination',
+    () async {
+      final api = ReviewApi(
+        client: MockClient((request) async {
+          expect(request.url.path, '/api/reviews/seller/42/');
+          expect(request.url.queryParameters['page'], '2');
+          return json({'results': [], 'next': null});
+        }),
+      );
+      addTearDown(api.close);
+      final result = await api.fetchReviews(sellerId: 42, page: 2);
+      expect(result.items, isEmpty);
+      expect(result.hasNext, isFalse);
+    },
+  );
+
+  test(
     'helpful, seller reply and report use authenticated review actions',
     () async {
       final requests = <http.Request>[];

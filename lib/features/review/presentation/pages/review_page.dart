@@ -14,8 +14,10 @@ import 'review_action_dialogs.dart';
 import '../../../../core/theme/gaia_theme.dart';
 
 class ReviewPage extends StatefulWidget {
-  const ReviewPage({super.key, this.api});
+  const ReviewPage({super.key, this.api, this.sellerId, this.sellerName});
   final ReviewRepository? api;
+  final int? sellerId;
+  final String? sellerName;
   @override
   State<ReviewPage> createState() => _ReviewPageState();
 }
@@ -54,7 +56,12 @@ class _ReviewPageState extends State<ReviewPage> {
     final token = _token;
     if (_mine && token == null) return const ReviewList([], false);
     try {
-      return await _getReviews(mine: _mine, page: _page, token: token);
+      return await _getReviews(
+        mine: _mine,
+        page: _page,
+        token: token,
+        sellerId: widget.sellerId,
+      );
     } catch (error) {
       _checkSession(error, token);
       rethrow;
@@ -262,46 +269,50 @@ class _ReviewPageState extends State<ReviewPage> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Review & Rating',
+              widget.sellerId == null
+                  ? 'Review & Rating'
+                  : (widget.sellerName ?? 'Review seller'),
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Bagikan pengalaman belanja setelah pesanan selesai.',
-              style: TextStyle(color: GaiaTheme.muted, height: 1.6),
-            ),
+            if (widget.sellerId == null)
+              const Text(
+                'Bagikan pengalaman belanja setelah pesanan selesai.',
+                style: TextStyle(color: GaiaTheme.muted, height: 1.6),
+              ),
             const SizedBox(height: 24),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ChoiceChip(
-                  label: const Text('Semua review'),
-                  selected: !_mine,
-                  labelStyle: TextStyle(
-                    color: !_mine ? Colors.white : GaiaTheme.ink,
+            if (widget.sellerId == null)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Semua review'),
+                    selected: !_mine,
+                    labelStyle: TextStyle(
+                      color: !_mine ? Colors.white : GaiaTheme.ink,
+                    ),
+                    onSelected: (_) {
+                      _mine = false;
+                      _page = 1;
+                      _reload();
+                    },
                   ),
-                  onSelected: (_) {
-                    _mine = false;
-                    _page = 1;
-                    _reload();
-                  },
-                ),
-                ChoiceChip(
-                  label: const Text('Review saya'),
-                  selected: _mine,
-                  labelStyle: TextStyle(
-                    color: _mine ? Colors.white : GaiaTheme.ink,
+                  ChoiceChip(
+                    label: const Text('Review saya'),
+                    selected: _mine,
+                    labelStyle: TextStyle(
+                      color: _mine ? Colors.white : GaiaTheme.ink,
+                    ),
+                    onSelected: (_) {
+                      _mine = true;
+                      _page = 1;
+                      _reload();
+                    },
                   ),
-                  onSelected: (_) {
-                    _mine = true;
-                    _page = 1;
-                    _reload();
-                  },
-                ),
-              ],
-            ),
-            if (_token != null) ...[
+                ],
+              ),
+            if (_token != null && widget.sellerId == null) ...[
               const SizedBox(height: 16),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: GaiaTheme.wine),
@@ -310,7 +321,7 @@ class _ReviewPageState extends State<ReviewPage> {
                 label: const Text('Tulis review'),
               ),
             ],
-            if (_token == null)
+            if (_token == null && widget.sellerId == null)
               const Padding(
                 padding: EdgeInsets.only(top: 20),
                 child: DecoratedBox(

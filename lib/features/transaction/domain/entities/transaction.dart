@@ -21,6 +21,8 @@ class Transaction {
     this.address = '',
     this.canChatSeller = false,
     this.canReview = false,
+    this.canCancel = false,
+    this.canComplete = false,
   });
 
   final int id;
@@ -41,4 +43,7 @@ class Transaction {
   final int? productId;
   final String recipient, phone, address;
   final bool canChatSeller, canReview;
+  final bool canCancel, canComplete;
 }
+
+enum BuyerOrderAction { cancel, complete }

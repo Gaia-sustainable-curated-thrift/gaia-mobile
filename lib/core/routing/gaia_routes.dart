@@ -3,6 +3,7 @@
 /// lib/app_router.dart.
 abstract final class GaiaRoutes {
   static String transaction(int id) => '/transaction/$id';
+  static String sellerReviews(int id) => '/seller/$id/reviews';
   static const home = '/';
   static const search = '/search';
   static const collection = '/collection';

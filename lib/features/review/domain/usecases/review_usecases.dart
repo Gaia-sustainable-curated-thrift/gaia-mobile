@@ -6,8 +6,17 @@ class GetReviews {
   const GetReviews(this._repository);
   final ReviewRepository _repository;
 
-  Future<ReviewList> call({bool mine = false, int page = 1, String? token}) =>
-      _repository.fetchReviews(mine: mine, page: page, token: token);
+  Future<ReviewList> call({
+    bool mine = false,
+    int page = 1,
+    String? token,
+    int? sellerId,
+  }) => _repository.fetchReviews(
+    mine: mine,
+    page: page,
+    token: token,
+    sellerId: sellerId,
+  );
 }
 
 /// Pesanan yang sudah boleh diberi review.

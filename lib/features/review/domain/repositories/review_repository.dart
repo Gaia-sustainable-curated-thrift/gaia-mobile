@@ -6,6 +6,7 @@ abstract class ReviewRepository {
     bool mine = false,
     int page = 1,
     String? token,
+    int? sellerId,
   });
 
   Future<ReviewOrderList> fetchOrders({required String token, int page = 1});

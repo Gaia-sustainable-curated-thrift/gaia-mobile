@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/design_system/gaia_design.dart';
 import '../../../../core/design_system/gaia_format.dart';
+import '../../../../core/routing/gaia_routes.dart';
 import '../../../bag/presentation/widgets/bag_actions.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../domain/entities/product.dart';
@@ -221,7 +223,8 @@ class SellerCard extends StatelessWidget {
     builder: (context, snapshot) {
       final rating = snapshot.data?.sellerAverageRating;
       final count = snapshot.data?.sellerReviewCount;
-      return Wrap(
+      final sellerId = snapshot.data?.sellerId ?? product.sellerId;
+      final stars = Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 4,
         children: [
@@ -236,6 +239,20 @@ class SellerCard extends StatelessWidget {
               color: GaiaColors.green,
             ),
           Text(count == null ? '(—)' : '($count)', style: _small),
+        ],
+      );
+      if (sellerId == null) return stars;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          stars,
+          TextButton(
+            onPressed: () => context.push<void>(
+              GaiaRoutes.sellerReviews(sellerId),
+              extra: '@${product.sellerName.replaceFirst(RegExp(r'^@'), '')}',
+            ),
+            child: const Text('Lihat review seller'),
+          ),
         ],
       );
     },
