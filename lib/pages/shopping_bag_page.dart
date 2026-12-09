@@ -16,41 +16,87 @@ class ShoppingBagPage extends StatefulWidget {
 
 class _ShoppingBagPageState extends State<ShoppingBagPage> {
   Future<List<Product>>? _items;
-  bool _busy = false;
+  // Local copy of the loaded bag so removals show instantly (optimistic UI).
+  List<Product>? _local;
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final bag = BagScope.maybeOf(context);
-    if (bag != null) _items ??= bag.refresh();
+    if (bag != null && _items == null) _load(bag);
+  }
+
+  void _load(BagService bag) {
+    _local = null;
+    final future = bag.refresh();
+    _items = future;
+    future.then<void>((list) {
+      if (mounted && identical(_items, future)) {
+        setState(() => _local = List.of(list));
+      }
+    }, onError: (Object _) {});
   }
 
   void _reload() {
     final bag = BagScope.maybeOf(context);
-    if (bag != null) {
+    if (bag != null) setState(() => _load(bag));
+  }
+
+  /// Removes the item from the screen first, then confirms with the server.
+  /// A failed request puts the item back; Undo adds it again.
+  Future<void> _remove(Product product) async {
+    final bag = BagScope.maybeOf(context);
+    final current = _local;
+    if (bag == null || current == null) return;
+    final index = current.indexWhere((p) => p.id == product.id);
+    if (index < 0) return;
+    setState(() => _local = List.of(current)..removeAt(index));
+    showGaiaBagToast(
+      context,
+      'Removed “${product.title}” from bag',
+      actionLabel: 'Undo',
+      onAction: () => _undo(product, index),
+    );
+    try {
+      await bag.remove(product);
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
-        _items = bag.refresh();
+        final list = List.of(_local ?? <Product>[]);
+        if (!list.any((p) => p.id == product.id)) {
+          list.insert(index.clamp(0, list.length), product);
+        }
+        _local = list;
       });
+      _messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text('$error')),
+      );
     }
   }
 
-  Future<void> _remove(Product product) async {
-    setState(() => _busy = true);
+  Future<void> _undo(Product product, int index) async {
+    final bag = BagScope.maybeOf(context);
+    if (bag == null) return;
+    setState(() {
+      final list = List.of(_local ?? <Product>[]);
+      if (!list.any((p) => p.id == product.id)) {
+        list.insert(index.clamp(0, list.length), product);
+      }
+      _local = list;
+    });
     try {
-      await BagScope.maybeOf(context)!.remove(product);
-      if (mounted) {
-        _reload();
-        showGaiaBagToast(context, 'Removed “${product.title}” from bag');
-      }
+      await bag.add(product);
     } catch (error) {
-      if (mounted) {
-        _messengerKey.currentState?.showSnackBar(
-          SnackBar(content: Text('$error')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (!mounted) return;
+      setState(
+        () =>
+            _local = List.of(_local ?? <Product>[])
+              ..removeWhere((p) => p.id == product.id),
+      );
+      _messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text('$error')),
+      );
     }
   }
 
@@ -98,7 +144,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
               child: FutureBuilder<List<Product>>(
                 future: _items,
                 builder: (context, snapshot) {
-                  final items = snapshot.data ?? [];
+                  final items = _local ?? snapshot.data ?? <Product>[];
                   final warning = BagScope.maybeOf(context)?.mergeWarning;
                   final total = items.fold<int>(0, (sum, p) => sum + p.price);
                   return Column(
@@ -190,7 +236,24 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                                 }
                                 final item =
                                     items[index - (warning == null ? 0 : 1)];
-                                return _itemRow(item);
+                                return Dismissible(
+                                  key: ValueKey('bag-item-${item.id}'),
+                                  direction: DismissDirection.endToStart,
+                                  onDismissed: (_) => _remove(item),
+                                  background: Container(
+                                    alignment: Alignment.centerRight,
+                                    padding: const EdgeInsets.only(right: 20),
+                                    decoration: BoxDecoration(
+                                      color: GaiaColors.red,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(
+                                      Icons.delete_outline,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  child: _itemRow(item),
+                                );
                               },
                             );
                           },
@@ -231,7 +294,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                       const SizedBox(height: 12),
                       GaiaButton(
                         label: 'Checkout',
-                        onPressed: _busy || items.isEmpty ? null : _checkout,
+                        onPressed: items.isEmpty ? null : _checkout,
                       ),
                     ],
                   );
@@ -294,7 +357,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
             Row(
               children: [
                 InkWell(
-                  onTap: _busy ? null : () => _remove(item),
+                  onTap: () => _remove(item),
                   child: const SizedBox(
                     width: 32,
                     height: 32,

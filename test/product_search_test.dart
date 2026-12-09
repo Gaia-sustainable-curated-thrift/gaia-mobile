@@ -6,6 +6,22 @@ import 'package:gaia_mobile/pages/product_home_page.dart';
 import 'package:gaia_mobile/services/product_api.dart';
 
 class _SearchApi extends ProductApi {
+  // Newest-first requests are served from the same fixed list in tests.
+  @override
+  Future<List<Product>> fetchNewest({int limit = 4}) => fetchProducts();
+
+  // The page asks the server to search; this fake serves the same fixed list
+  // and lets the page's own re-check do the narrowing.
+  @override
+  Future<List<Product>> searchProducts({
+    String query = '',
+    Set<String> departments = const {},
+    Set<String> conditions = const {},
+    int? minPrice,
+    int? maxPrice,
+    String? ordering,
+  }) => fetchProducts();
+
   @override
   Future<List<Product>> fetchProducts() async => const [
     Product(

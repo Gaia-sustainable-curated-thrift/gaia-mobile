@@ -29,23 +29,28 @@ void openShoppingBag(BuildContext context) {
   });
 }
 
-Future<void> addProductToBag(BuildContext context, Product product) async {
+/// Optimistic: the confirmation appears immediately and is withdrawn (with an
+/// error message) if the server rejects the change. Returns whether it stuck.
+Future<bool> addProductToBag(BuildContext context, Product product) async {
   final bag = BagScope.maybeOf(context);
   if (bag == null) {
     showGaiaBagUnavailable(context);
-    return;
+    return false;
   }
+  final withdraw = showGaiaAddedToBag(
+    context,
+    product.title,
+    onBag: () => openShoppingBag(context),
+  );
   try {
     await bag.add(product);
-    if (!context.mounted) return;
-    showGaiaAddedToBag(
-      context,
-      product.title,
-      onBag: () => openShoppingBag(context),
-    );
+    return true;
   } catch (error) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('$error')));
+    withdraw();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$error')));
+    }
+    return false;
   }
 }
