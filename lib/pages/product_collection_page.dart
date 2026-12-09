@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_format.dart';
 import '../design_system/gaia_motion.dart';
 import '../design_system/gaia_price_condition_filter.dart';
 import '../models/product.dart';
@@ -228,12 +229,9 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                     itemCount: products.length,
                                     itemBuilder: (context, index) {
                                       final product = products[index];
-                                      final price = product.price
-                                          .toString()
-                                          .replaceAllMapped(
-                                            RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-                                            (m) => '${m[1]}.',
-                                          );
+                                      final price = formatThousands(
+                                        product.price,
+                                      );
                                       Future<void> openDetail() async {
                                         final changed =
                                             await Navigator.push<bool>(

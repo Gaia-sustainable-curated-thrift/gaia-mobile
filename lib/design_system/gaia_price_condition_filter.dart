@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
+import 'gaia_format.dart';
 
 import 'gaia_design.dart';
 
@@ -182,7 +183,7 @@ class _GaiaPriceConditionFilterState extends State<GaiaPriceConditionFilter> {
   ) => TextFormField(
     controller: controller,
     keyboardType: TextInputType.number,
-    inputFormatters: [_ThousandsFormatter()],
+    inputFormatters: [ThousandsFormatter()],
     validator: (value) {
       if (value != null && value.isNotEmpty && _parse(value) == null) {
         return 'Invalid price';
@@ -202,33 +203,4 @@ class _GaiaPriceConditionFilterState extends State<GaiaPriceConditionFilter> {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
     ),
   );
-}
-
-class _ThousandsFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final formatted = digits.replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]}.',
-    );
-    final end = newValue.selection.end.clamp(0, newValue.text.length);
-    final before = newValue.text
-        .substring(0, end)
-        .replaceAll(RegExp(r'[^0-9]'), '')
-        .length;
-    var offset = 0;
-    var count = 0;
-    while (offset < formatted.length && count < before) {
-      if (formatted[offset] != '.') count++;
-      offset++;
-    }
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: offset),
-    );
-  }
 }

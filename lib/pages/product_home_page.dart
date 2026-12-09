@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_format.dart';
 import '../design_system/gaia_motion.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
@@ -510,10 +511,7 @@ class _HomeProductCard extends StatelessWidget {
   final VoidCallback onChanged;
   @override
   Widget build(BuildContext context) {
-    final price = product.price.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]}.',
-    );
+    final price = formatThousands(product.price);
     Future<void> openDetail() async {
       final changed = await Navigator.push<bool>(
         context,

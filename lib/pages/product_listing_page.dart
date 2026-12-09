@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_format.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/product_api.dart';
@@ -66,7 +67,7 @@ class ProductListingPageState extends State<ProductListingPage> {
     final product = widget.product;
     if (product != null) {
       _title.text = product.title;
-      _price.text = _PriceFormatter()
+      _price.text = ThousandsFormatter()
           .formatEditUpdate(
             TextEditingValue.empty,
             TextEditingValue(text: '${product.price}'),
@@ -533,7 +534,7 @@ class ProductListingPageState extends State<ProductListingPage> {
     TextFormField(
       controller: _price,
       keyboardType: TextInputType.number,
-      inputFormatters: [_PriceFormatter()],
+      inputFormatters: [ThousandsFormatter()],
       decoration: _decoration('Price'),
       validator: (value) {
         final price = int.tryParse((value ?? '').replaceAll('.', ''));
@@ -769,33 +770,4 @@ class ProductListingPageState extends State<ProductListingPage> {
       ],
     ),
   );
-}
-
-class _PriceFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final formatted = digits.replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]}.',
-    );
-    final end = newValue.selection.end.clamp(0, newValue.text.length);
-    final before = newValue.text
-        .substring(0, end)
-        .replaceAll(RegExp(r'[^0-9]'), '')
-        .length;
-    var index = 0;
-    var seen = 0;
-    while (index < formatted.length && seen < before) {
-      if (formatted[index] != '.') seen++;
-      index++;
-    }
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: index),
-    );
-  }
 }

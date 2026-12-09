@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_format.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/bag_service.dart';
@@ -122,9 +123,6 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
       ),
     );
   }
-
-  String _rupiah(int value) =>
-      'Rp ${value.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}';
 
   @override
   Widget build(BuildContext context) => FractionallySizedBox(
@@ -284,7 +282,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                             ),
                           ),
                           Text(
-                            _rupiah(total),
+                            formatRupiah(total, space: true),
                             style: GaiaText.body.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
@@ -350,7 +348,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              _rupiah(item.price),
+              formatRupiah(item.price, space: true),
               style: GaiaText.body.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 4),

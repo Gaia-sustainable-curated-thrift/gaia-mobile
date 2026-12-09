@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_format.dart';
 import '../design_system/gaia_motion.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
@@ -247,12 +247,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                                 itemCount: results.length,
                                 itemBuilder: (context, index) {
                                   final product = results[index];
-                                  final price = product.price
-                                      .toString()
-                                      .replaceAllMapped(
-                                        RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-                                        (m) => '${m[1]}.',
-                                      );
+                                  final price = formatThousands(product.price);
                                   Future<void> open() async {
                                     final changed = await Navigator.push<bool>(
                                       context,
@@ -394,7 +389,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
   ) => TextFormField(
     controller: controller,
     keyboardType: TextInputType.number,
-    inputFormatters: [_ThousandsFormatter()],
+    inputFormatters: [ThousandsFormatter()],
     validator: (value) {
       if (value != null && value.isNotEmpty && _parsePrice(value) == null) {
         return 'Invalid price';
@@ -495,32 +490,3 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
 }
 
 int? _parsePrice(String value) => int.tryParse(value.replaceAll('.', ''));
-
-class _ThousandsFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final formatted = digits.replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (match) => '${match[1]}.',
-    );
-    final end = newValue.selection.end.clamp(0, newValue.text.length);
-    final beforeCursor = newValue.text
-        .substring(0, end)
-        .replaceAll(RegExp(r'[^0-9]'), '')
-        .length;
-    var offset = 0;
-    var count = 0;
-    while (offset < formatted.length && count < beforeCursor) {
-      if (formatted.codeUnitAt(offset) != 46) count++;
-      offset++;
-    }
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: offset),
-    );
-  }
-}
