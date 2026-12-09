@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../models/review.dart';
+import '../domain/entities/review.dart';
+import '../domain/repositories/review_repository.dart';
+import 'review_mapper.dart';
 
 class ReviewApiException implements Exception {
   const ReviewApiException(this.message, {this.sessionExpired = false});
@@ -14,7 +16,7 @@ class ReviewApiException implements Exception {
 }
 
 /// Semua HTTP ada di sini; widget cukup memanggil fetch, save, atau delete.
-class ReviewApi {
+class ReviewApi implements ReviewRepository {
   ReviewApi({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
       _base = Uri.parse(baseUrl ?? endpoint);
@@ -26,21 +28,24 @@ class ReviewApi {
   final http.Client _client;
   final Uri _base;
 
+  @override
   Future<ReviewList> fetchReviews({
     bool mine = false,
     int page = 1,
     String? token,
-  }) async => ReviewList.fromJson(
+  }) async => ReviewMapper.reviews(
     await _request('GET', mine ? 'mine/' : '', token: token, page: page),
   );
 
+  @override
   Future<ReviewOrderList> fetchOrders({
     required String token,
     int page = 1,
-  }) async => ReviewOrderList.fromJson(
+  }) async => ReviewMapper.orders(
     await _request('GET', 'eligible-orders/', token: token, page: page),
   );
 
+  @override
   Future<void> save({
     required String token,
     required int rating,
@@ -62,6 +67,7 @@ class ReviewApi {
     );
   }
 
+  @override
   Future<void> delete(int id, {required String token}) async {
     await _request('DELETE', '$id/', token: token);
   }
@@ -129,5 +135,6 @@ class ReviewApi {
     }
   }
 
+  @override
   void close() => _client.close();
 }

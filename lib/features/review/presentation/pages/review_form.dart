@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../models/review.dart';
-import '../../services/review_api.dart';
-import '../../services/user_session.dart';
-import '../../theme/gaia_theme.dart';
+import '../../domain/entities/review.dart';
+import '../../data/review_api.dart';
+import '../../domain/repositories/review_repository.dart';
+import '../../domain/usecases/review_usecases.dart';
+import '../../../user/data/user_session.dart';
+import '../../../../core/theme/gaia_theme.dart';
 
 /// Satu form untuk tambah dan edit. Saat edit, pesanan tidak dapat diganti.
 class ReviewFormPage extends StatefulWidget {
   const ReviewFormPage({super.key, required this.api, this.review});
-  final ReviewApi api;
+  final ReviewRepository api;
   final Review? review;
   @override
   State<ReviewFormPage> createState() => _ReviewFormPageState();
@@ -59,7 +61,10 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
       _error = null;
     });
     try {
-      final result = await widget.api.fetchOrders(token: _token!, page: page);
+      final result = await GetReviewableOrders(widget.api)(
+        token: _token!,
+        page: page,
+      );
       if (!mounted || !_sameSession) return;
       setState(() {
         if (!loadMore) {
@@ -84,7 +89,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
       _error = null;
     });
     try {
-      await widget.api.save(
+      await SaveReview(widget.api)(
         token: _token!,
         id: widget.review?.id,
         order: _orderId,

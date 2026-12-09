@@ -1,20 +1,25 @@
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 
-import '../models/review.dart';
-import '../services/review_api.dart';
-import '../services/user_session.dart';
-import '../theme/gaia_theme.dart';
-import 'reviews/review_form.dart';
+import '../../domain/entities/review.dart';
+import '../../data/review_api.dart';
+import '../../domain/repositories/review_repository.dart';
+import '../../domain/usecases/review_usecases.dart';
+import '../../../user/data/user_session.dart';
+import '../../../../core/theme/gaia_theme.dart';
 
 class ReviewPage extends StatefulWidget {
   const ReviewPage({super.key, this.api});
-  final ReviewApi? api;
+  final ReviewRepository? api;
   @override
   State<ReviewPage> createState() => _ReviewPageState();
 }
 
 class _ReviewPageState extends State<ReviewPage> {
-  late final _api = widget.api ?? ReviewApi();
+  late final ReviewRepository _api = widget.api ?? ReviewApi();
+  late final _getReviews = GetReviews(_api);
+  late final _deleteReview = DeleteReview(_api);
   late UserSession _session;
   Future<ReviewList>? _future;
   String? _token;
@@ -44,7 +49,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final token = _token;
     if (_mine && token == null) return const ReviewList([], false);
     try {
-      return await _api.fetchReviews(mine: _mine, page: _page, token: token);
+      return await _getReviews(mine: _mine, page: _page, token: token);
     } catch (error) {
       _checkSession(error, token);
       rethrow;
@@ -62,11 +67,9 @@ class _ReviewPageState extends State<ReviewPage> {
   }
 
   Future<void> _openForm([Review? review]) async {
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ReviewFormPage(api: _api, review: review),
-      ),
+    final saved = await context.push<bool>(
+      GaiaRoutes.reviewForm,
+      extra: (api: _api, review: review),
     );
     if (saved == true && mounted) {
       _page = 1;
@@ -102,7 +105,7 @@ class _ReviewPageState extends State<ReviewPage> {
     if (confirmed != true || !mounted || _session.api.token != token) return;
     setState(() => _deleting = true);
     try {
-      await _api.delete(review.id, token: token);
+      await _deleteReview(review.id, token: token);
       if (!mounted || _session.api.token != token) return;
       _page = 1;
       _reload();

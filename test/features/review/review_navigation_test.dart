@@ -5,13 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:gaia_mobile/models/user_profile.dart';
-import 'package:gaia_mobile/pages/review_page.dart';
-import 'package:gaia_mobile/pages/reviews/review_form.dart';
-import 'package:gaia_mobile/services/review_api.dart';
-import 'package:gaia_mobile/services/user_api.dart';
-import 'package:gaia_mobile/services/user_session.dart';
-import 'package:gaia_mobile/theme/gaia_theme.dart';
+import 'package:gaia_mobile/features/user/domain/entities/user_profile.dart';
+import 'package:gaia_mobile/features/review/presentation/pages/review_page.dart';
+import 'package:gaia_mobile/features/review/presentation/pages/review_form.dart';
+import 'package:gaia_mobile/features/review/data/review_api.dart';
+import 'package:gaia_mobile/features/user/data/user_api.dart';
+import 'package:gaia_mobile/features/user/data/user_session.dart';
+import 'package:gaia_mobile/core/theme/gaia_theme.dart';
+
+import '../../support/routed_app.dart';
 
 const order = {
   'id': 8,
@@ -66,7 +68,7 @@ Future<UserSession> openReviews(
   await tester.pumpWidget(
     UserScope(
       session: session,
-      child: MaterialApp(
+      child: routedApp(
         theme: GaiaTheme.light,
         home: Scaffold(body: ReviewPage(api: api)),
       ),
