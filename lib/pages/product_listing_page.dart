@@ -205,6 +205,9 @@ class ProductListingPageState extends State<ProductListingPage> {
               key: _form,
               child: ListView(
                 padding: EdgeInsets.zero,
+                // Dragging the form closes the keyboard so it never hides a field.
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
                   GaiaNavBar(
                     onBack: _goBack,
@@ -293,31 +296,39 @@ class ProductListingPageState extends State<ProductListingPage> {
     children: [
       for (var i = 0; i < _steps.length; i++) ...[
         if (i > 0)
-          Expanded(
+          SizedBox(
+            width: 12,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
               height: 2,
               color: i <= _step ? GaiaColors.green : GaiaColors.greenActive,
             ),
           ),
-        Semantics(
-          label: 'Step ${i + 1}: ${_steps[i]}',
-          selected: i == _step,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: i == _step ? GaiaColors.green : Colors.white,
-              borderRadius: BorderRadius.circular(100),
-              border: Border.all(
-                color: i <= _step ? GaiaColors.green : GaiaColors.greenActive,
-                width: 2,
+        // Flexible + scaleDown keeps the header on one line on narrow phones
+        // and with large accessibility text.
+        Flexible(
+          child: Semantics(
+            label: 'Step ${i + 1}: ${_steps[i]}',
+            selected: i == _step,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: i == _step ? GaiaColors.green : Colors.white,
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(
+                  color: i <= _step ? GaiaColors.green : GaiaColors.greenActive,
+                  width: 2,
+                ),
               ),
-            ),
-            child: Text(
-              '${i + 1}. ${_steps[i]}',
-              style: GaiaText.button.copyWith(
-                color: i == _step ? Colors.white : GaiaColors.greenDark,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${i + 1}. ${_steps[i]}',
+                  style: GaiaText.button.copyWith(
+                    color: i == _step ? Colors.white : GaiaColors.greenDark,
+                  ),
+                ),
               ),
             ),
           ),
@@ -499,6 +510,7 @@ class ProductListingPageState extends State<ProductListingPage> {
     TextFormField(
       controller: _title,
       maxLength: 200,
+      textInputAction: TextInputAction.next,
       decoration: _decoration('Listing title'),
       validator: (value) => value == null || value.trim().isEmpty
           ? 'Enter a listing title.'
@@ -534,6 +546,7 @@ class ProductListingPageState extends State<ProductListingPage> {
     TextFormField(
       controller: _price,
       keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
       inputFormatters: [ThousandsFormatter()],
       decoration: _decoration('Price'),
       validator: (value) {

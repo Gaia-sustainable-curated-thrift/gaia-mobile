@@ -101,6 +101,31 @@ void main() {
     expect(find.text('Review your listing'), findsNothing);
   });
 
+  testWidgets('listing form stays usable when the keyboard is open', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ProductListingPage(api: _Api())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    final price = find.byType(TextFormField).last;
+    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(price);
+    await tester.pumpAndSettle();
+    // No overflow error, and the focused field sits above the keyboard.
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(price).bottom, lessThanOrEqualTo(800 - 300));
+  });
+
   testWidgets('swiping a bag item removes it at once and Undo restores it', (
     tester,
   ) async {
