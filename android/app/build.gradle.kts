@@ -38,6 +38,18 @@ android {
     }
 }
 
+// A bare Gradle build can succeed without registering any Android plugins.
+val pluginRegistrant = layout.projectDirectory.file(
+    "src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java",
+)
+tasks.matching { it.name == "preBuild" }.configureEach {
+    doFirst {
+        check(pluginRegistrant.asFile.isFile) {
+            "Android plugin registration is missing. Run flutter build apk --release from the project root."
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
