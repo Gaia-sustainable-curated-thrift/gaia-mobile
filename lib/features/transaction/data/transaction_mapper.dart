@@ -24,6 +24,12 @@ class TransactionMapper {
       courier: json['courier']?.toString() ?? '',
       trackingNumber: json['tracking_number']?.toString() ?? '',
       statusNote: json['status_note']?.toString() ?? '',
+      productId: (json['product_id'] as num?)?.toInt(),
+      recipient: json['recipient']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? '',
+      address: json['address']?.toString() ?? '',
+      canChatSeller: json['can_chat_seller'] == true,
+      canReview: json['can_review'] == true,
     );
   }
 }

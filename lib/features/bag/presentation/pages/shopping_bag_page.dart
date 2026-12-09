@@ -1,9 +1,8 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
+
 import '../../../../core/routing/gaia_routes.dart';
+
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 
 import '../../../../core/design_system/gaia_design.dart';
 import '../../../../core/design_system/gaia_format.dart';
@@ -24,6 +23,8 @@ class ShoppingBagPage extends StatefulWidget {
 
 class _ShoppingBagPageState extends State<ShoppingBagPage> {
   Future<List<Product>>? _items;
+  bool _checkingOut = false;
+  String? _loadedToken;
   // Salinan lokal isi bag supaya barang yang dihapus langsung hilang dari layar.
   List<Product>? _local;
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -32,7 +33,11 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final bag = BagScope.maybeOf(context);
-    if (bag != null && _items == null) _load(bag);
+    final token = UserScope.maybeOf(context)?.api.token;
+    if (bag != null && (_items == null || token != _loadedToken)) {
+      _loadedToken = token;
+      _load(bag);
+    }
   }
 
   void _load(BagService bag) {
@@ -124,6 +129,16 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
   }
 
   Future<void> _checkout() async {
+    if (_checkingOut) return;
+    setState(() => _checkingOut = true);
+    try {
+      await _confirmCheckout();
+    } finally {
+      if (mounted) setState(() => _checkingOut = false);
+    }
+  }
+
+  Future<void> _confirmCheckout() async {
     final pageMessenger = _messengerKey.currentState;
     final session = UserScope.maybeOf(context);
 
@@ -286,11 +301,11 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
 
       if (!mounted || values == null) return;
 
-      final checkoutItems = List<Product>.of(
-        _local ?? await (_items ?? Future.value(<Product>[])),
-      );
-
-      if (!mounted) return;
+      final bag = BagScope.maybeOf(context);
+      if (bag == null || currentSession?.api.token != token) return;
+      final checkoutItems = await bag.refresh();
+      if (!mounted || currentSession?.api.token != token) return;
+      setState(() => _local = List.of(checkoutItems));
 
       if (checkoutItems.isEmpty) {
         pageMessenger?.showSnackBar(
@@ -298,11 +313,18 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
         );
         return;
       }
-
-      final checkoutTotal = checkoutItems.fold<int>(
-        0,
-        (sum, product) => sum + product.price,
-      );
+      if (checkoutItems.any((product) => product.checkoutPrice == null)) {
+        pageMessenger?.showSnackBar(
+          const SnackBar(
+            content: Text('Harga checkout belum tersedia. Coba lagi nanti.'),
+          ),
+        );
+        return;
+      }
+      final prices = {
+        for (final product in checkoutItems) product.id: product.checkoutPrice!,
+      };
+      final checkoutTotal = prices.values.fold(0, (sum, price) => sum + price);
 
       final paymentLabel = switch (values['payment_method']) {
         'bank_transfer' => 'Bank Transfer',
@@ -334,7 +356,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                       children: [
                         Expanded(child: Text(product.title)),
                         const SizedBox(width: 12),
-                        Text(formatRupiah(product.price, space: true)),
+                        Text(formatRupiah(prices[product.id]!, space: true)),
                       ],
                     ),
                   ),
@@ -371,67 +393,25 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
         ),
       );
 
-      if (!mounted || confirmed != true) return;
+      if (!mounted || confirmed != true || currentSession?.api.token != token) {
+        return;
+      }
 
-      final checkoutRequest =
-          http.Request(
-              'POST',
-              Uri.parse(TransactionApi.endpoint).resolve('checkout/'),
-            )
-            ..followRedirects = false
-            ..headers.addAll({
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-              'Authorization': 'Token ${token.trim()}',
-            })
-            ..body = jsonEncode(values);
-
-      final client = http.Client();
-
+      final api = TransactionApi();
       try {
-        final streamedResponse = await client
-            .send(checkoutRequest)
-            .timeout(const Duration(seconds: 20));
-
-        final response = await http.Response.fromStream(streamedResponse);
-
-        if (!mounted) return;
-
-        Map<String, dynamic> result = {};
-
-        try {
-          final decoded = jsonDecode(response.body);
-          if (decoded is Map<String, dynamic>) {
-            result = decoded;
-          }
-        } catch (_) {
-          // Respons bukan JSON.
-        }
-
-        debugPrint('CHECKOUT STATUS: ${response.statusCode}');
-        debugPrint('CHECKOUT BODY: ${response.body}');
-
-        if (response.statusCode == 201) {
-          _reload();
-
-          pageMessenger?.showSnackBar(
-            const SnackBar(
-              content: Text('Checkout berhasil! Pesananmu sudah dibuat.'),
-            ),
-          );
-        } else {
-          final message =
-              result['detail'] ??
-              result['error'] ??
-              result['message'] ??
-              'Checkout gagal (${response.statusCode}).';
-
-          pageMessenger?.showSnackBar(
-            SnackBar(content: Text(message.toString())),
-          );
-        }
+        await api.checkout(token, values, prices);
+        if (!mounted || currentSession?.api.token != token) return;
+        _reload();
+        pageMessenger?.showSnackBar(
+          const SnackBar(
+            content: Text('Checkout berhasil! Pesananmu sudah dibuat.'),
+          ),
+        );
+      } on TransactionApiException catch (error) {
+        if (mounted && error.refreshBag) _reload();
+        rethrow;
       } finally {
-        client.close();
+        api.close();
       }
     } catch (error) {
       if (!mounted) return;
@@ -469,7 +449,10 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                 builder: (context, snapshot) {
                   final items = _local ?? snapshot.data ?? <Product>[];
                   final warning = BagScope.maybeOf(context)?.mergeWarning;
-                  final total = items.fold<int>(0, (sum, p) => sum + p.price);
+                  final total = items.fold<int>(
+                    0,
+                    (sum, p) => sum + (p.checkoutPrice ?? p.price),
+                  );
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -621,7 +604,9 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                       const SizedBox(height: 12),
                       GaiaButton(
                         label: 'Checkout',
-                        onPressed: items.isEmpty ? null : _checkout,
+                        onPressed: items.isEmpty || _checkingOut
+                            ? null
+                            : _checkout,
                       ),
                     ],
                   );
@@ -676,13 +661,15 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
               ),
             ),
             const SizedBox(height: 4),
+            if (item.checkoutPrice != null && item.checkoutPrice! < item.price)
+              Text('Harga nego', style: GaiaText.body.copyWith(fontSize: 12)),
             // Harga di kiri, tombol Remove di kanannya. Tiap listing hanya satu
             // barang, jadi tidak ada jumlah.
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    formatRupiah(item.price, space: true),
+                    formatRupiah(item.checkoutPrice ?? item.price, space: true),
                     style: GaiaText.body.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),

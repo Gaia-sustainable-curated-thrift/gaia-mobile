@@ -15,6 +15,7 @@ import 'features/product/presentation/pages/product_search_page.dart';
 import 'features/review/domain/entities/review.dart';
 import 'features/review/domain/repositories/review_repository.dart';
 import 'features/review/presentation/pages/review_form.dart';
+import 'features/transaction/presentation/pages/transaction_detail_page.dart';
 import 'features/user/presentation/pages/account_forms.dart';
 
 // Data yang dikirim lewat `extra` saat membuka halaman. Memakai record supaya
@@ -38,7 +39,11 @@ typedef ChatRoomRouteArgs = ({
   String token,
   Conversation conversation,
 });
-typedef ReviewFormRouteArgs = ({ReviewRepository api, Review? review});
+typedef ReviewFormRouteArgs = ({
+  ReviewRepository api,
+  Review? review,
+  ReviewOrder? order,
+});
 
 /// Satu tempat yang mendaftarkan semua halaman aplikasi. [home] adalah
 /// halaman utama dengan tab-tabnya.
@@ -145,13 +150,30 @@ GoRouter buildGaiaRouter({
         ),
       ),
       GoRoute(
+        path: '/transaction/:id',
+        redirect: (_, state) =>
+            int.tryParse(state.pathParameters['id'] ?? '') == null
+            ? GaiaRoutes.home
+            : null,
+        pageBuilder: (context, state) => gaiaTransitionPage(
+          state: state,
+          child: TransactionDetailPage(
+            id: int.parse(state.pathParameters['id']!),
+          ),
+        ),
+      ),
+      GoRoute(
         path: GaiaRoutes.reviewForm,
         redirect: (_, state) => backHomeUnless<ReviewFormRouteArgs>(state),
         pageBuilder: (context, state) {
           final args = state.extra! as ReviewFormRouteArgs;
           return gaiaTransitionPage(
             state: state,
-            child: ReviewFormPage(api: args.api, review: args.review),
+            child: ReviewFormPage(
+              api: args.api,
+              review: args.review,
+              order: args.order,
+            ),
           );
         },
       ),

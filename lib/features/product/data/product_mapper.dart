@@ -12,6 +12,7 @@ abstract final class ProductMapper {
     title: json['title'] as String? ?? 'Untitled product',
     description: json['description'] as String? ?? '',
     price: (json['price'] as num?)?.toInt() ?? 0,
+    checkoutPrice: (json['checkout_price'] as num?)?.toInt(),
     condition: json['condition'] as String? ?? 'good',
     categoryName: json['category_name'] as String? ?? 'Uncategorized',
     sellerName: json['seller_name'] as String? ?? 'GAIA seller',

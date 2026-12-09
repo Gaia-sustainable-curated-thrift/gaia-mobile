@@ -72,6 +72,40 @@ class ReviewApi implements ReviewRepository {
     await _request('DELETE', '$id/', token: token);
   }
 
+  @override
+  Future<void> toggleHelpful(int id, {required String token}) async {
+    await _request('POST', '$id/helpful/', token: token);
+  }
+
+  @override
+  Future<void> reply(
+    int id, {
+    required String token,
+    required String? text,
+  }) async {
+    await _request(
+      text == null ? 'DELETE' : 'POST',
+      '$id/reply/',
+      token: token,
+      data: text == null ? null : {'reply': text.trim()},
+    );
+  }
+
+  @override
+  Future<void> report(
+    int id, {
+    required String token,
+    required ReviewReportReason reason,
+    required String details,
+  }) async {
+    await _request(
+      'POST',
+      '$id/report/',
+      token: token,
+      data: {'reason': reason.name, 'details': details.trim()},
+    );
+  }
+
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
