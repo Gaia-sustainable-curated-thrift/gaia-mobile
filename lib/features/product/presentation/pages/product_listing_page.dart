@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/routing/gaia_routes.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -54,15 +56,24 @@ class ProductListingPageState extends State<ProductListingPage> {
   int _step = 0;
   bool get _editing => widget.product != null;
 
+  // Selama dialog "Leave listing?" terbuka, ketukan berikutnya diabaikan
+  // supaya dialog tidak menumpuk.
+  bool _confirmingLeave = false;
+
   Future<bool> confirmLeave() async {
-    if (_busy) return false;
-    return showGaiaConfirmation(
-      context,
-      title: 'Leave listing?',
-      message: 'Your listing details and photos will not be saved.',
-      confirmLabel: 'Leave',
-      cancelLabel: 'Stay',
-    );
+    if (_busy || _confirmingLeave) return false;
+    _confirmingLeave = true;
+    try {
+      return await showGaiaConfirmation(
+        context,
+        title: 'Leave listing?',
+        message: 'Your listing details and photos will not be saved.',
+        confirmLabel: 'Leave',
+        cancelLabel: 'Stay',
+      );
+    } finally {
+      _confirmingLeave = false;
+    }
   }
 
   Future<void> _goBack() async {
@@ -220,33 +231,33 @@ class ProductListingPageState extends State<ProductListingPage> {
       color: GaiaColors.greenLight,
       child: SafeArea(
         bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
-            child: Form(
-              key: _form,
-              child: Column(
-                children: [
-                  GaiaNavBar(
-                    onBack: _goBack,
-                    onSearch: () {},
+        child: Column(
+          children: [
+            GaiaNavBar(
+              onBack: _goBack,
+              onSearch: () {},
+              onBag: () => openShoppingBag(context),
+              searchController: _search,
+              onSearchSubmitted: (query) async {
+                if (query.trim().isEmpty) return;
+                FocusScope.of(context).unfocus();
+                await context.push<void>(
+                  GaiaRoutes.search,
+                  extra: (
+                    query: query.trim(),
+                    api: _api,
                     onBag: () => openShoppingBag(context),
-                    searchController: _search,
-                    onSearchSubmitted: (query) async {
-                      if (query.trim().isEmpty) return;
-                      FocusScope.of(context).unfocus();
-                      await context.push<void>(
-                        GaiaRoutes.search,
-                        extra: (
-                          query: query.trim(),
-                          api: _api,
-                          onBag: () => openShoppingBag(context),
-                        ),
-                      );
-                      if (mounted) _search.clear();
-                    },
                   ),
-                  Expanded(
+                );
+                if (mounted) _search.clear();
+              },
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 800),
+                  child: Form(
+                    key: _form,
                     child: ListView(
                       padding: EdgeInsets.zero,
                       // Dragging the form closes the keyboard so it never hides a field.
@@ -314,10 +325,10 @@ class ProductListingPageState extends State<ProductListingPage> {
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     ),

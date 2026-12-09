@@ -74,6 +74,41 @@ void main() {
     expect(title.dx, greaterThan(image.dx + 300));
   });
 
+  testWidgets(
+    'leave-listing dialog opens only once however often it is asked',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ProductListingPage(api: _Api())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final state = ProductListingPageState.current!;
+      final first = state.confirmLeave();
+      final second = state.confirmLeave();
+      await tester.pumpAndSettle();
+      expect(find.text('Leave listing?'), findsOneWidget);
+      expect(await second, isFalse);
+
+      await tester.tap(find.text('Stay'));
+      await tester.pumpAndSettle();
+      expect(await first, isFalse);
+      expect(find.text('Leave listing?'), findsNothing);
+
+      // After closing, the dialog can be opened again.
+      final third = state.confirmLeave();
+      await tester.pumpAndSettle();
+      expect(find.text('Leave listing?'), findsOneWidget);
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(await third, isTrue);
+    },
+  );
+
   testWidgets('listing form validates each step before continuing', (
     tester,
   ) async {
