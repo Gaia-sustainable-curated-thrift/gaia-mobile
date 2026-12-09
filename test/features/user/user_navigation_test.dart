@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:gaia_mobile/models/user_profile.dart';
-import 'package:gaia_mobile/pages/account_page.dart';
-import 'package:gaia_mobile/pages/user/account_forms.dart';
-import 'package:gaia_mobile/pages/user/account_sections.dart';
-import 'package:gaia_mobile/services/user_api.dart';
-import 'package:gaia_mobile/services/user_session.dart';
+import 'package:gaia_mobile/features/user/domain/entities/user_profile.dart';
+import 'package:gaia_mobile/features/user/presentation/pages/account_page.dart';
+import 'package:gaia_mobile/features/user/presentation/pages/account_forms.dart';
+import 'package:gaia_mobile/features/user/presentation/pages/account_sections.dart';
+import 'package:gaia_mobile/features/user/data/user_api.dart';
+import 'package:gaia_mobile/features/user/data/user_session.dart';
+
+import '../../support/routed_app.dart';
 
 const profile = <String, dynamic>{
   'id': 1,
@@ -50,7 +52,7 @@ Future<UserSession> openAccount(
   await tester.pumpWidget(
     UserScope(
       session: session,
-      child: MaterialApp(
+      child: routedApp(
         theme: ThemeData(splashFactory: NoSplash.splashFactory),
         home: const Scaffold(body: AccountPage()),
       ),
@@ -231,7 +233,7 @@ void main() {
     await tester.pumpWidget(
       UserScope(
         session: session,
-        child: MaterialApp(
+        child: routedApp(
           home: Scaffold(
             body: Builder(
               builder: (context) => ListView(

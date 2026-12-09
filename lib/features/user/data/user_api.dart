@@ -3,8 +3,10 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../models/product.dart';
-import '../models/wishlist_item.dart';
+import '../../product/data/product_mapper.dart';
+import '../../product/domain/entities/product.dart';
+import '../domain/entities/wishlist_item.dart';
+import 'wishlist_mapper.dart';
 
 class UserApiException implements Exception {
   const UserApiException(
@@ -38,7 +40,7 @@ class UserApi {
   String get sessionStorageKey => 'gaia.mobile.session.$_base';
 
   Future<WishlistResult> fetchWishlist(int page) async =>
-      WishlistResult.fromJson(await request('GET', 'wishlist/?page=$page'));
+      WishlistMapper.result(await request('GET', 'wishlist/?page=$page'));
 
   Future<Map<String, dynamic>> restoreProfile(String storedToken) => _send(
     http.Request('GET', _base.resolve('me/')),
@@ -68,7 +70,7 @@ class UserApi {
     final totals = data['totals'];
     return (
       items: [
-        for (final row in rows) Product.fromJson(row as Map<String, dynamic>),
+        for (final row in rows) ProductMapper.fromJson(row as Map<String, dynamic>),
       ],
       hasNext: data['next'] != null,
       hasPrevious: data['previous'] != null,
@@ -84,7 +86,7 @@ class UserApi {
     try {
       final result = await request('GET', 'wishlist/products/$productId/');
       final item = result['item'];
-      return item is Map<String, dynamic> ? WishlistItem.fromJson(item) : null;
+      return item is Map<String, dynamic> ? WishlistMapper.item(item) : null;
     } on UserApiException catch (error) {
       // Installations on the previous API can still read their existing wishlist.
       if (error.statusCode != 404 && error.statusCode != 405) rethrow;
@@ -102,7 +104,7 @@ class UserApi {
   }
 
   Future<WishlistItem> addFavorite(int productId) async =>
-      WishlistItem.fromJson(
+      WishlistMapper.item(
         await request('POST', 'wishlist/products/$productId/'),
       );
 

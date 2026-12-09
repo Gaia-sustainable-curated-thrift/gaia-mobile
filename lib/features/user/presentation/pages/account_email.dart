@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../services/user_api.dart';
-import '../../services/user_session.dart';
+import '../../data/user_api.dart';
+import '../../data/user_session.dart';
 import 'user_page.dart';
 
 class VerifyEmailPage extends StatelessWidget {

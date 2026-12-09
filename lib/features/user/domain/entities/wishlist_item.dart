@@ -1,13 +1,14 @@
 class WishlistItem {
-  WishlistItem.fromJson(Map<String, dynamic> json)
-    : id = json['id'] as int,
-      title = json['title'] as String,
-      productKey = json['product_key'] as String?,
-      productId = (json['product_id'] as num?)?.toInt(),
-      hasProductReference = json.containsKey('product_id'),
-      price = json['price'] as int,
-      condition = json['condition'] as String,
-      imageUrl = json['image_url'] as String?;
+  const WishlistItem({
+    required this.id,
+    required this.title,
+    required this.price,
+    required this.condition,
+    this.productKey,
+    this.productId,
+    this.hasProductReference = false,
+    this.imageUrl,
+  });
 
   final int id;
   final String title;
@@ -23,14 +24,12 @@ class WishlistItem {
 }
 
 class WishlistResult {
-  WishlistResult.fromJson(Map<String, dynamic> json)
-    : items = (json['results'] as List)
-          .map((item) => WishlistItem.fromJson(item as Map<String, dynamic>))
-          .toList(growable: false),
-      total =
-          (json['count'] as num?)?.toInt() ?? (json['results'] as List).length,
-      hasPrevious = json['previous'] != null,
-      hasNext = json['next'] != null;
+  const WishlistResult({
+    required this.items,
+    required this.total,
+    required this.hasPrevious,
+    required this.hasNext,
+  });
 
   final List<WishlistItem> items;
   final int total;

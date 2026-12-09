@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
-import '../models/user_profile.dart';
+import '../domain/entities/user_profile.dart';
 import 'user_api.dart';
 
 class UserSession extends ChangeNotifier {

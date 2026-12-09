@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../models/product.dart';
-import '../../models/product_labels.dart';
-import '../../services/product_api.dart';
-import '../../services/user_session.dart';
-import '../../theme/gaia_theme.dart';
-import '../../design_system/gaia_design.dart';
-import '../product_page.dart';
-import '../product_listing_page.dart';
-import '../transaction_page.dart';
+import '../../../product/domain/entities/product.dart';
+import '../../../product/presentation/product_labels.dart';
+import '../../../product/data/product_api.dart';
+import '../../data/user_session.dart';
+import '../../../../core/theme/gaia_theme.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../../transaction/presentation/pages/transaction_page.dart';
 import 'user_page.dart';
 
 class AccountOrdersPage extends StatelessWidget {
@@ -74,19 +74,23 @@ class _MyListingsPageState extends State<MyListingsPage> {
   }
 
   Future<void> _open(Product product) async {
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => product.status == 'sold'
-            ? _SoldListingPage(product: product)
-            : ProductDetailPage(product: product, api: _api),
-      ),
-    );
+    final changed = product.status == 'sold'
+        ? await Navigator.of(context).push<bool>(
+            MaterialPageRoute(
+              builder: (_) => _SoldListingPage(product: product),
+            ),
+          )
+        : await context.push<bool>(
+            GaiaRoutes.product(product.id),
+            extra: (product: product, api: _api),
+          );
     if (mounted && changed == true) _load(page: 1);
   }
 
   Future<void> _sell() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => ProductListingPage(api: _api)),
+    await context.push<void>(
+      GaiaRoutes.listing,
+      extra: (product: null, api: _api),
     );
     if (mounted) _load(filter: '', page: 1);
   }

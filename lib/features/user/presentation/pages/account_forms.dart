@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
-import '../../services/user_session.dart';
+import '../../data/user_session.dart';
 import 'account_email.dart';
-import '../../services/user_api.dart';
-import '../../services/gaia_google_sign_in.dart';
+import '../../data/user_api.dart';
+import '../../data/gaia_google_sign_in.dart';
 import 'user_page.dart';
 
 class LoginPage extends StatelessWidget {
@@ -583,14 +585,10 @@ class _AccountFormState extends State<_AccountForm> {
                     ? null
                     : () async {
                         if (widget.returnToPrevious) {
-                          final registered = await Navigator.of(context)
-                              .push<bool>(
-                                MaterialPageRoute(
-                                  builder: (_) => const RegisterPage(
-                                    returnToPrevious: true,
-                                  ),
-                                ),
-                              );
+                          final registered = await context.push<bool>(
+                            GaiaRoutes.register,
+                            extra: true,
+                          );
                           if (context.mounted && registered == true) {
                             Navigator.of(context).pop();
                           }

@@ -5,9 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:gaia_mobile/models/user_profile.dart';
-import 'package:gaia_mobile/services/user_api.dart';
-import 'package:gaia_mobile/services/user_session.dart';
+import 'package:gaia_mobile/features/user/domain/entities/user_profile.dart';
+import 'package:gaia_mobile/features/user/data/user_api.dart';
+import 'package:gaia_mobile/features/user/data/user_session.dart';
 
 void main() {
   test(

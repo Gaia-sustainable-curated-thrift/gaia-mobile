@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../design_system/gaia_design.dart';
-import '../../services/user_session.dart';
-import '../../theme/gaia_theme.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../data/user_session.dart';
+import '../../../../core/theme/gaia_theme.dart';
 import 'account_forms.dart';
 
 class AccountHeading extends StatelessWidget {

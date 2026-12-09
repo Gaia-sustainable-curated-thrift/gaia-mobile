@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../models/transaction.dart';
-import '../services/transaction_api.dart';
-import '../services/user_session.dart';
-import '../design_system/gaia_design.dart';
+import '../../domain/entities/transaction.dart';
+import '../../data/transaction_api.dart';
+import '../../domain/repositories/transaction_repository.dart';
+import '../../domain/usecases/get_transactions.dart';
+import '../../../user/data/user_session.dart';
+import '../../../../core/design_system/gaia_design.dart';
+
 import 'package:flutter/services.dart';
 
 class TransactionPage extends StatefulWidget {
@@ -16,7 +19,8 @@ class TransactionPage extends StatefulWidget {
 }
 
 class _TransactionPageState extends State<TransactionPage> {
-  final TransactionApi _api = TransactionApi();
+  final TransactionRepository _api = TransactionApi();
+  late final _getTransactions = GetTransactions(_api);
 
   List<Transaction> _transactions = [];
   bool _isLoading = true;
@@ -109,7 +113,7 @@ class _TransactionPageState extends State<TransactionPage> {
     try {
       debugPrint('TransactionPage: calling transaction API');
 
-      final transactions = await _api.fetchTransactions(token);
+      final transactions = await _getTransactions(token);
 
       debugPrint(
         'TransactionPage: API success, '

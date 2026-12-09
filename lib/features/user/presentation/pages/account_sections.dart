@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../theme/gaia_theme.dart';
-import '../../models/wishlist_item.dart';
-import '../../services/product_api.dart';
-import '../../services/user_api.dart';
-import '../../services/user_session.dart';
-import '../product_page.dart';
+import '../../../../core/theme/gaia_theme.dart';
+import '../../domain/entities/wishlist_item.dart';
+import '../../../product/data/product_api.dart';
+import '../../data/user_api.dart';
+import '../../data/user_session.dart';
 import 'account_forms.dart';
 import 'account_activity.dart';
 import 'account_email.dart';
@@ -16,11 +17,7 @@ Future<void> openWishlist(BuildContext context) async {
   if (session.restoring) await session.restore();
   if (!context.mounted) return;
   if (session.user == null) {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => const LoginPage(returnToPrevious: true),
-      ),
-    );
+    await context.push<void>(GaiaRoutes.login, extra: true);
   }
   if (context.mounted && session.user != null) {
     openUserPage(context, const WishlistPage());
@@ -330,10 +327,9 @@ class _WishlistPageState extends State<WishlistPage> {
         setState(() => _error = 'Produk ini sudah tidak tersedia di katalog.');
         return;
       }
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => ProductDetailPage(product: product, api: api),
-        ),
+      await context.push<void>(
+        GaiaRoutes.product(product.id),
+        extra: (product: product, api: api),
       );
       if (mounted && token == _token) _load();
     } catch (_) {

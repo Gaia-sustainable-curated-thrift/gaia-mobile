@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../design_system/gaia_design.dart';
-import '../services/user_session.dart';
-import 'review_page.dart';
-import 'user/account_activity.dart';
-import 'user/account_email.dart';
-import 'user/account_forms.dart';
-import 'user/account_sections.dart';
-import 'user/user_page.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../data/user_session.dart';
+import '../../../review/presentation/pages/review_page.dart';
+import 'account_activity.dart';
+import 'account_email.dart';
+import 'account_forms.dart';
+import 'account_sections.dart';
+import 'user_page.dart';
 
 class AccountPage extends StatelessWidget {
   const AccountPage({super.key});
