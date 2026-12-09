@@ -8,7 +8,7 @@
 | **Desain (Figma)** | [GAIA di Figma](https://www.figma.com/design/gTTsLkfL1qaaPdEomnRfKf/Gaia?node-id=1-4&t=iqtO4rdqrZvjgzCn-1) |
 | **Repositori web / backend** | [Gaia](https://github.com/Gaia-sustainable-curated-thrift/Gaia) |
 | **Repositori mobile** | [gaia-mobile](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile) |
-| **APK** | _Tautan akan ditambahkan setelah rilis (placeholder)._ |
+| **APK** | [Unduh APK v1.0.1](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile/releases/download/v1.0.1/app-release.apk) |
 
 ## Daftar Isi
 
@@ -646,7 +646,7 @@ Ketentuan kerja tim pada repositori ini:
 
 ## APK
 
-_Tautan APK akan ditambahkan setelah rilis. (placeholder)_
+[Unduh APK v1.0.1](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile/releases/download/v1.0.1/app-release.apk) dari GitHub Releases.
 
 Untuk membangun sendiri, lihat [Membangun APK](#5-membangun-apk).
 
