@@ -268,6 +268,7 @@ class GaiaNavBar extends StatelessWidget {
     super.key,
     required this.onSearch,
     this.onWishlist,
+    this.wishlistButton,
     required this.onBag,
     this.searchController,
     this.onSearchChanged,
@@ -277,6 +278,7 @@ class GaiaNavBar extends StatelessWidget {
   });
   final VoidCallback onSearch;
   final VoidCallback? onWishlist;
+  final Widget? wishlistButton;
   final VoidCallback onBag;
   final TextEditingController? searchController;
   final ValueChanged<String>? onSearchChanged;
@@ -330,7 +332,10 @@ class GaiaNavBar extends StatelessWidget {
             ),
           ),
         ),
-        if (onWishlist != null) ...[
+        if (wishlistButton != null) ...[
+          const SizedBox(width: 8),
+          wishlistButton!,
+        ] else if (onWishlist != null) ...[
           const SizedBox(width: 8),
           IconButton(
             tooltip: 'Buka wishlist',
