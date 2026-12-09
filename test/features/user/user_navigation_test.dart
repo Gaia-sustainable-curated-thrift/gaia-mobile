@@ -292,6 +292,27 @@ void main() {
     },
   );
 
+  testWidgets('login opened directly leaves the login route after success', (
+    tester,
+  ) async {
+    tester.platformDispatcher.defaultRouteNameTestValue = '/login';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    final session = await openAccount(tester, (request) async {
+      expect(request.url.path, '/api/accounts/login/');
+      return jsonResponse({'token': 'valid-token', 'user': profile});
+    });
+
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    await fill(tester, 'Email atau username', 'buyer@example.com');
+    await fill(tester, 'Password', 'StrongPass!8462');
+    await tapText(tester, 'Masuk');
+
+    expect(session.api.token, 'valid-token');
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.text('Halo, Gaia Buyer'), findsOneWidget);
+  });
+
   testWidgets('registration confirms password and submits web field names', (
     tester,
   ) async {
