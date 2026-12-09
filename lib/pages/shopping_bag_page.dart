@@ -7,6 +7,12 @@ import '../services/bag_service.dart';
 import '../services/user_session.dart';
 import 'user/account_forms.dart';
 
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../services/transaction_api.dart';
+
 class ShoppingBagPage extends StatefulWidget {
   const ShoppingBagPage({super.key});
 
@@ -100,28 +106,250 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
     }
   }
 
+  
   Future<void> _checkout() async {
     final session = UserScope.maybeOf(context);
-    if (session?.user == null) {
+
+    if (session == null) return;
+
+    if (session.user == null) {
       await Navigator.push(
         context,
         MaterialPageRoute<void>(
           builder: (_) => const LoginPage(returnToPrevious: true),
         ),
       );
+
       if (!mounted) return;
       _reload();
-      if (session?.user == null) return;
+
+      if (session.user == null) return;
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Checkout mobile belum terhubung. Keranjangmu tetap tersimpan.',
+
+    final currentSession = UserScope.maybeOf(context);
+    final token = currentSession?.api.token;
+
+    if (currentSession?.user == null || token == null || token.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Silakan login kembali.')),
+      );
+      return;
+    }
+
+    final formKey = GlobalKey<FormState>();
+    final recipientController = TextEditingController();
+    final phoneController = TextEditingController();
+    final addressController = TextEditingController();
+    final cityController = TextEditingController();
+    final postalCodeController = TextEditingController();
+    final countryController = TextEditingController(text: 'Indonesia');
+
+    String paymentMethod = 'bank_transfer';
+
+    try {
+      final values = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Alamat Pengiriman'),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: recipientController,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama penerima',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                              ? 'Nama penerima wajib diisi'
+                              : null,
+                    ),
+                    TextFormField(
+                      controller: phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Nomor HP',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                              ? 'Nomor HP wajib diisi'
+                              : null,
+                    ),
+                    TextFormField(
+                      controller: addressController,
+                      decoration: const InputDecoration(
+                        labelText: 'Alamat lengkap',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                              ? 'Alamat wajib diisi'
+                              : null,
+                    ),
+                    TextFormField(
+                      controller: cityController,
+                      decoration: const InputDecoration(
+                        labelText: 'Kota',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                              ? 'Kota wajib diisi'
+                              : null,
+                    ),
+                    TextFormField(
+                      controller: postalCodeController,
+                      decoration: const InputDecoration(
+                        labelText: 'Kode pos',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                              ? 'Kode pos wajib diisi'
+                              : null,
+                    ),
+                    TextFormField(
+                      controller: countryController,
+                      decoration: const InputDecoration(
+                        labelText: 'Negara',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                              ? 'Negara wajib diisi'
+                              : null,
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      initialValue: paymentMethod,
+                      decoration: const InputDecoration(
+                        labelText: 'Metode pembayaran',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'bank_transfer',
+                          child: Text('Bank Transfer'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'e_wallet',
+                          child: Text('E-Wallet'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'cod',
+                          child: Text('Cash on Delivery (COD)'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() {
+                            paymentMethod = value;
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  if (!formKey.currentState!.validate()) return;
+
+                  Navigator.pop(dialogContext, {
+                    'recipient': recipientController.text.trim(),
+                    'phone': phoneController.text.trim(),
+                    'address': addressController.text.trim(),
+                    'city': cityController.text.trim(),
+                    'postal_code': postalCodeController.text.trim(),
+                    'country': countryController.text.trim(),
+                    'payment_method': paymentMethod,
+                  });
+                },
+                child: const Text('Lanjutkan Checkout'),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+
+      if (values == null || !mounted) return;
+
+      
+      final checkoutRequest = http.Request(
+        'POST',
+        Uri.parse(TransactionApi.endpoint).resolve('checkout/'),
+      )
+        ..followRedirects = false
+        ..headers.addAll({
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Token ${token.trim()}',
+        })
+        ..body = jsonEncode(values);
+
+      final streamedResponse = await http.Client()
+          .send(checkoutRequest)
+          .timeout(const Duration(seconds: 20));
+
+      final response = await http.Response.fromStream(streamedResponse);
+
+
+      if (!mounted) return;
+
+      Map<String, dynamic> result = {};
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          result = decoded;
+        }
+      } catch (_) {
+        // Respons bukan JSON.
+      }
+
+      debugPrint('CHECKOUT STATUS: ${response.statusCode}');
+      debugPrint('CHECKOUT BODY: ${response.body}');
+
+
+      if (response.statusCode == 201) {
+        _reload();
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Checkout berhasil! Pesananmu sudah dibuat.'),
+          ),
+        );
+      } else {
+        final message = result['detail'] ??
+            result['error'] ??
+            result['message'] ??
+            'Checkout gagal (${response.statusCode}).';
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message.toString())),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal melakukan checkout: $error')),
+      );
+    } finally {
+      recipientController.dispose();
+      phoneController.dispose();
+      addressController.dispose();
+      cityController.dispose();
+      postalCodeController.dispose();
+      countryController.dispose();
+    }
   }
+
 
   String _rupiah(int value) =>
       'Rp ${value.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}';
