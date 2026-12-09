@@ -688,3 +688,23 @@ OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode 
 | Perbaikan dan keputusan manual | Saya yang menentukan cakupan, lalu memperluas ke seluruh aplikasi, memberi referensi desain Figma, menulis kode basicnya serta perubahan yang masih mungkin, membaca ulang hasilnya, dan menjalankan commit, push, serta PR. |
 
 [Cuplikan log percakapan modul User](docs/ai-disclosure-user-log.md)
+
+### Bukti visual penggunaan AI umum proyek
+
+- [Analisis requirement CI dan release](docs/screenshots/ai/04-ci-requirement-analysis.png)
+- [Panduan build APK](docs/screenshots/ai/03-build-apk-guidance.png)
+- [Checklist publikasi APK](docs/screenshots/ai/02-release-checklist.png)
+- [Panduan link GitHub Release](docs/screenshots/ai/01-release-guidance.png)
+- [Pembahasan akses Django Admin](docs/screenshots/ai/06-backend-admin-login.png)
+
+### Keisha Janice Maulina Napitupulu - Modul Review & Rating
+
+| Pertanyaan | Catatan modul Review |
+| --- | --- |
+| Alat AI yang digunakan | OpenAI ChatGPT (Codex). |
+| Strategi prompt | Saya memberi konteks kode Flutter, respons API, hasil tes, dan screenshot error. Saya meminta bantuan tetap dibatasi pada modul Review dan meminta hasil dicek ulang setelah integrasi `main` terbaru. |
+| Tujuan penggunaan | Membantu implementasi CRUD review, integrasi API Django, validasi form, penanganan sesi, pengujian, dokumentasi, dan pemeriksaan workflow release APK. |
+| Keterbatasan AI yang ditemui | AI tidak mengetahui perubahan repository terbaru secara otomatis dan tidak bisa menguji login dengan akun pribadi. Beberapa saran awal perlu disesuaikan setelah melihat struktur branch dan hasil Actions yang sebenarnya. |
+| Perbaikan dan keputusan manual | Saya menyesuaikan kode dengan backend terbaru, menjalankan 95 tes dan analyzer, menguji alur secara manual, meninjau diff, serta menentukan commit, PR, merge, tag, dan release yang dipakai. |
+
+[Cuplikan log percakapan modul Review](docs/ai-disclosure-review-log.md)
