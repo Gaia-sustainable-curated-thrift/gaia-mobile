@@ -666,3 +666,15 @@ _Bagian ini akan dilengkapi. (placeholder)_ Kerangka yang akan diisi:
 Catatan yang sudah ada sebelumnya:
 
 OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode ditinjau serta diuji oleh pengembang; keputusan desain dan integrasi menjadi tanggung jawab tim. Catatan penggunaan AI khusus modul Review ada di bagian [Modul Review & Rating](#modul-review--rating).
+
+### Danar Iqbal Abi Zaidan Suharso - Modul User / Authentication
+
+| Pertanyaan | Catatan modul User |
+| --- | --- |
+| Alat AI yang digunakan | OpenAI ChatGPT (Codex). |
+| Strategi prompt | Saya memberi konteks repo Gaia web dan mobile, membatasi pekerjaan ke modul User, lalu memakai tangkapan layar dan laporan error untuk memperjelas revisi. Saya minta hasil diperiksa lewat tes dan preview sebelum dipush. |
+| Tujuan penggunaan | Membantu implementasi awal Flutter dan integrasi Django REST Framework untuk autentikasi, profil, wishlist, dan keamanan akun. Codex juga membantu menelusuri masalah sesi, registrasi plugin APK, dan konfigurasi Google Sign-In. |
+| Keterbatasan AI yang ditemui | Preview browser dan tes otomatis hanya mencakup sebagian alur. Tombol Google bisa dimuat setelah pengaturan origin diperbaiki, sementara keberhasilan login dengan akun asli dan APK Android masih perlu dibuktikan di perangkat. |
+| Perbaikan dan keputusan manual | Saya menetapkan cakupan, memberi referensi desain Gaia web, melaporkan alur yang masih bermasalah, dan berkoordinasi dengan pemilik konfigurasi OAuth. Saya juga menentukan perubahan mana yang boleh dipush, digabung, atau ditahan untuk diuji dulu. |
+
+[Cuplikan log percakapan modul User](docs/ai-disclosure-user-log.md)
