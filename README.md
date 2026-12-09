@@ -677,4 +677,14 @@ OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode 
 | Keterbatasan AI yang ditemui | Preview browser dan tes otomatis hanya mencakup sebagian alur. Tombol Google bisa dimuat setelah pengaturan origin diperbaiki, sementara keberhasilan login dengan akun asli dan APK Android masih perlu dibuktikan di perangkat. |
 | Perbaikan dan keputusan manual | Saya menetapkan cakupan, memberi referensi desain Gaia web, melaporkan alur yang masih bermasalah, dan berkoordinasi dengan pemilik konfigurasi OAuth. Saya juga menentukan perubahan mana yang boleh dipush, digabung, atau ditahan untuk diuji dulu. |
 
+### Kayla Kirana Ali Trimardhany - Modul Product / Listing
+
+| Pertanyaan | Catatan modul Product |
+| --- | --- |
+| Alat AI yang digunakan | Claude Code (Anthropic), dipakai langsung di repo `gaia-mobile` dan sebagian backend `Gaia`. |
+| Strategi prompt | Saya memberi konteks repo dan rubrik penilaian. Revisi saya sampaikan lewat tangkapan layar Figma dan aplikasi, kalau bingung bagaimana yang harus dilakukan, serta pesan error dari CI dan APK. Perubahan dikerjakan bertahap per bagian, lalu saya cek dengan `flutter analyze`, `flutter test`, dan uji manual di browser sebelum saya commit. |
+| Tujuan penggunaan | Membantu merapikan arsitektur Product dan Bag menjadi clean architecture (entitas murni, mapper, repository, use case), menambah animasi dan transisi halaman, memasang go_router, menambah filter, pencarian, dan pagination di API Product Django (rate limit dan error JSON), menulis tes, serta menyusun README dan dokumentasi. Untuk modul teman (Chat, Review, Transaksi, User), AI hanya dipakai memindahkan file, memisahkan mapper dan use case, dan memperbarui import, tanpa mengubah logika bisnis, dengan sepengetahuan tim. |
+| Keterbatasan AI yang ditemui | AI hanya bisa menguji lewat tes otomatis dan Flutter Web di browser. Alur di APK Android tidak bisa dicoba AI karena tidak ada Android SDK di komputer. |
+| Perbaikan dan keputusan manual | Saya yang menentukan cakupan, lalu memperluas ke seluruh aplikasi, memberi referensi desain Figma, menulis kode basicnya serta perubahan yang masih mungkin, membaca ulang hasilnya, dan menjalankan commit, push, serta PR. |
+
 [Cuplikan log percakapan modul User](docs/ai-disclosure-user-log.md)
