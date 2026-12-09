@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/product.dart';
+import '../repositories/product_repository.dart';
 import 'product_api.dart';
 import 'user_session.dart';
 
@@ -18,7 +19,7 @@ class BagException implements Exception {
 
 /// Guest IDs stay on this device. Account items are authoritative on the server.
 class BagService extends ChangeNotifier {
-  BagService(this.session, {http.Client? client, ProductApi? products})
+  BagService(this.session, {http.Client? client, ProductRepository? products})
     : _client = client ?? http.Client(),
       _products = products ?? ProductApi() {
     session.addListener(_sessionChanged);
@@ -31,7 +32,7 @@ class BagService extends ChangeNotifier {
   static const _guestKey = 'gaia_guest_bag_ids';
   final UserSession session;
   final http.Client _client;
-  final ProductApi _products;
+  final ProductRepository _products;
   Future<void> _queue = Future.value();
   bool _disposed = false;
   String? mergeWarning;

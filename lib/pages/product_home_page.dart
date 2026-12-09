@@ -1,3 +1,5 @@
+import '../repositories/product_repository.dart';
+
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
@@ -26,7 +28,7 @@ class ProductHomePage extends StatefulWidget {
 
   final VoidCallback onWishlist;
   final VoidCallback onBag;
-  final ProductApi? api;
+  final ProductRepository? api;
 
   @override
   State<ProductHomePage> createState() => _ProductHomePageState();
@@ -490,7 +492,7 @@ class _HomeProductCard extends StatelessWidget {
     required this.onChanged,
   });
   final Product product;
-  final ProductApi? api;
+  final ProductRepository? api;
   final VoidCallback onChanged;
   @override
   Widget build(BuildContext context) {

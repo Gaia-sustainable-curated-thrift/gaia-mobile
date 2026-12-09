@@ -1,3 +1,5 @@
+import '../repositories/product_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -22,7 +24,7 @@ class ProductSearchPage extends StatefulWidget {
 
   final VoidCallback onWishlist;
   final VoidCallback onBag;
-  final ProductApi? api;
+  final ProductRepository? api;
   final String initialQuery;
 
   @override
@@ -35,7 +37,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
   final _maxPrice = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   late Future<List<Product>> _products;
-  late final ProductApi _api = widget.api ?? ProductApi();
+  late final ProductRepository _api = widget.api ?? ProductApi();
   // Last loaded results stay on screen while a new server query is running,
   // and gender support is remembered even when a query returns nothing.
   List<Product>? _lastProducts;

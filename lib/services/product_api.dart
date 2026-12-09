@@ -6,8 +6,14 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/product.dart';
+import '../models/product_category.dart';
+import '../repositories/product_repository.dart';
 
-class ProductApi {
+export '../models/product_category.dart';
+
+/// HTTP implementation of [ProductRepository] for the Django REST API, with
+/// offline caching for the catalog, product details and categories.
+class ProductApi implements ProductRepository {
   ProductApi({this.client});
 
   final http.Client? client;
@@ -19,6 +25,7 @@ class ProductApi {
   );
   static const _catalogKey = 'gaia_product_catalog_v1:$endpoint';
 
+  @override
   Future<List<ProductCategory>> fetchCategories() async {
     final base = Uri.parse(endpoint);
     final segments = base.pathSegments.where((s) => s.isNotEmpty).toList();
@@ -93,6 +100,7 @@ class ProductApi {
     }
   }
 
+  @override
   Future<Product> createListing({
     required String token,
     required int category,
@@ -140,6 +148,7 @@ class ProductApi {
   }
 
   /// The public catalog can show its last successful snapshot when offline.
+  @override
   Future<({List<Product> products, bool offline})> fetchCatalog() async {
     final List<Product> products;
     try {
@@ -188,12 +197,14 @@ class ProductApi {
     }
   }
 
+  @override
   Future<List<Product>> fetchProducts() => _fetchList(Uri.parse(endpoint));
 
   /// Asks the server to search and filter (`?search=`, `?department=`,
   /// `?condition=`, `?min_price=`, `?max_price=`, `?ordering=`) so the phone
   /// downloads only matching products. Older servers ignore unknown
   /// parameters and return everything; callers still re-check locally.
+  @override
   Future<List<Product>> searchProducts({
     String query = '',
     Set<String> departments = const {},
@@ -218,6 +229,7 @@ class ProductApi {
   /// the home screen and "Also see" no longer download the whole catalog.
   /// An older server ignores the parameters and returns everything; callers
   /// sort and trim locally as well.
+  @override
   Future<List<Product>> fetchNewest({int limit = 4}) => _fetchList(
     Uri.parse(endpoint).replace(
       queryParameters: {'ordering': '-created_at', 'page_size': '$limit'},
@@ -261,6 +273,7 @@ class ProductApi {
 
   /// Detail pages fall back to the last saved copy when the network fails,
   /// so a product opened once stays readable offline.
+  @override
   Future<Product> fetchProduct(int id) async {
     final http.Response response;
     try {
@@ -322,6 +335,7 @@ class ProductApi {
     return base.replace(path: '$path$id/');
   }
 
+  @override
   Future<void> updateListing({
     required int id,
     required String token,
@@ -336,6 +350,7 @@ class ProductApi {
     'price': price,
   });
 
+  @override
   Future<void> deleteListing(int id, String token) =>
       _writeListing('DELETE', id, token, 204);
 
@@ -379,24 +394,4 @@ class _CatalogServerUnavailable implements Exception {
 
   @override
   String toString() => 'Katalog belum tersedia ($status).';
-}
-
-class ProductCategory {
-  const ProductCategory({
-    required this.id,
-    required this.name,
-    required this.department,
-    this.fromCatalog = false,
-  });
-  final int id;
-  final String name;
-  final String department;
-  final bool fromCatalog;
-
-  factory ProductCategory.fromJson(Map<String, dynamic> json) =>
-      ProductCategory(
-        id: json['id'] as int,
-        name: json['name'] as String,
-        department: json['department'] as String,
-      );
 }

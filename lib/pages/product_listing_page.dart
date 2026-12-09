@@ -1,3 +1,5 @@
+import '../repositories/product_repository.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -14,7 +16,7 @@ import 'bag_actions.dart';
 
 class ProductListingPage extends StatefulWidget {
   const ProductListingPage({super.key, this.api, this.onBack, this.product});
-  final ProductApi? api;
+  final ProductRepository? api;
   final VoidCallback? onBack;
   final Product? product;
 
@@ -29,7 +31,7 @@ class ProductListingPageState extends State<ProductListingPage> {
   final _search = TextEditingController();
   final _picker = ImagePicker();
   final List<XFile> _photos = [];
-  late final ProductApi _api;
+  late final ProductRepository _api;
   Future<List<ProductCategory>>? _categories;
   ProductCategory? _category;
   String _condition = 'good';

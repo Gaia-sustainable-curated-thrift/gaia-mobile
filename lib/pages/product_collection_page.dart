@@ -1,3 +1,5 @@
+import '../repositories/product_repository.dart';
+
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
@@ -28,7 +30,7 @@ class ProductCollectionPage extends StatefulWidget {
   final String? initialCategory;
   final VoidCallback onWishlist;
   final VoidCallback onBag;
-  final ProductApi? api;
+  final ProductRepository? api;
 
   @override
   State<ProductCollectionPage> createState() => _ProductCollectionPageState();
@@ -36,7 +38,7 @@ class ProductCollectionPage extends StatefulWidget {
 
 class _ProductCollectionPageState extends State<ProductCollectionPage> {
   static const categories = ['Tops', 'Bottoms', 'Bags', 'Shoes'];
-  late final ProductApi _api = widget.api ?? ProductApi();
+  late final ProductRepository _api = widget.api ?? ProductApi();
   late final ProductCatalogController _catalog = ProductCatalogController(
     _api.fetchCatalog,
   );

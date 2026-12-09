@@ -1,3 +1,5 @@
+import '../repositories/product_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -23,7 +25,7 @@ class ProductDetailPage extends StatefulWidget {
   });
 
   final Product product;
-  final ProductApi? api;
+  final ProductRepository? api;
   final Object? heroTag;
 
   @override
