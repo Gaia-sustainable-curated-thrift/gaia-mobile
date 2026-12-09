@@ -4,9 +4,10 @@ import '../design_system/gaia_design.dart';
 import '../design_system/gaia_format.dart';
 import '../design_system/gaia_motion.dart';
 import '../design_system/gaia_price_condition_filter.dart';
-import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/product_api.dart';
+import '../services/product_catalog_controller.dart';
+import 'product_catalog_view.dart';
 import 'product_page.dart';
 import 'product_search_page.dart';
 import 'bag_actions.dart';
@@ -36,7 +37,9 @@ class ProductCollectionPage extends StatefulWidget {
 class _ProductCollectionPageState extends State<ProductCollectionPage> {
   static const categories = ['Tops', 'Bottoms', 'Bags', 'Shoes'];
   late final ProductApi _api = widget.api ?? ProductApi();
-  late Future<({List<Product> products, bool offline})> _future;
+  late final ProductCatalogController _catalog = ProductCatalogController(
+    _api.fetchCatalog,
+  );
   late int _selected;
   GaiaPriceConditionValue _filters = const GaiaPriceConditionValue();
   final _searchController = TextEditingController();
@@ -46,17 +49,14 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
     super.initState();
     final selected = categories.indexOf(widget.initialCategory ?? '');
     _selected = selected < 0 ? 0 : selected;
-    _future = _api.fetchCatalog();
+    _catalog.load();
   }
 
-  void _reload() {
-    setState(() {
-      _future = _api.fetchCatalog();
-    });
-  }
+  void _reload() => _catalog.load();
 
   @override
   void dispose() {
+    _catalog.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -130,27 +130,9 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                               setState(() => _filters = filters),
                         ),
                         const SizedBox(height: 24),
-                        FutureBuilder<({List<Product> products, bool offline})>(
-                          future: _future,
-                          builder: (context, snapshot) {
-                            if (snapshot.connectionState !=
-                                ConnectionState.done) {
-                              return const Center(
-                                child: CircularProgressIndicator(),
-                              );
-                            }
-                            if (snapshot.hasError) {
-                              return Column(
-                                children: [
-                                  const Text('Produk belum bisa dimuat.'),
-                                  TextButton(
-                                    onPressed: _reload,
-                                    child: const Text('Coba lagi'),
-                                  ),
-                                ],
-                              );
-                            }
-                            final catalog = snapshot.requireData;
+                        ProductCatalogView(
+                          controller: _catalog,
+                          builder: (context, catalog) {
                             final all = [...catalog.products];
                             all.sort((a, b) {
                               final time = (b.createdAt ?? DateTime(1970))

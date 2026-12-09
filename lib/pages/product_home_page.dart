@@ -6,6 +6,8 @@ import '../design_system/gaia_motion.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/product_api.dart';
+import '../services/product_catalog_controller.dart';
+import 'product_catalog_view.dart';
 import 'product_collection_page.dart';
 import 'product_page.dart';
 import 'product_search_page.dart';
@@ -31,18 +33,24 @@ class ProductHomePage extends StatefulWidget {
 }
 
 class _ProductHomePageState extends State<ProductHomePage> {
-  late Future<List<Product>> _products;
+  late final ProductCatalogController _catalog = ProductCatalogController(
+    () async => (
+      products: await (widget.api ?? ProductApi()).fetchNewest(),
+      offline: false,
+    ),
+  );
   final _searchController = TextEditingController();
   int _categoryTab = 0;
 
   @override
   void initState() {
     super.initState();
-    _products = (widget.api ?? ProductApi()).fetchNewest();
+    _catalog.load();
   }
 
   @override
   void dispose() {
+    _catalog.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -152,30 +160,10 @@ class _ProductHomePageState extends State<ProductHomePage> {
                             ],
                           ),
                           const SizedBox(height: 24),
-                          FutureBuilder<List<Product>>(
-                            future: _products,
-                            builder: (context, snapshot) {
-                              if (snapshot.connectionState !=
-                                  ConnectionState.done) {
-                                return const Center(
-                                  child: CircularProgressIndicator(),
-                                );
-                              }
-                              if (snapshot.hasError) {
-                                return Column(
-                                  children: [
-                                    const Text('Produk belum bisa dimuat.'),
-                                    TextButton(
-                                      onPressed: () => setState(() {
-                                        _products = (widget.api ?? ProductApi())
-                                            .fetchNewest();
-                                      }),
-                                      child: const Text('Coba lagi'),
-                                    ),
-                                  ],
-                                );
-                              }
-                              final products = [...?snapshot.data]
+                          ProductCatalogView(
+                            controller: _catalog,
+                            builder: (context, catalog) {
+                              final products = [...catalog.products]
                                 ..sort((a, b) {
                                   final time = (b.createdAt ?? DateTime(1970))
                                       .compareTo(a.createdAt ?? DateTime(1970));
@@ -205,12 +193,7 @@ class _ProductHomePageState extends State<ProductHomePage> {
                                       product: products[index],
                                       api: widget.api,
                                       onChanged: () {
-                                        if (!mounted) return;
-                                        setState(() {
-                                          _products =
-                                              (widget.api ?? ProductApi())
-                                                  .fetchNewest();
-                                        });
+                                        if (mounted) _catalog.load();
                                       },
                                     ),
                               );
