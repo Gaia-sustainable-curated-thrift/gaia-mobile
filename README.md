@@ -1,6 +1,30 @@
 # GAIA Mobile
 
-Aplikasi Flutter untuk marketplace thrifting GAIA. Aplikasi mobile mengambil data dari situs Django GAIA melalui Django REST Framework.
+**GAIA Mobile** adalah aplikasi Flutter untuk **GAIA**, marketplace thrifting pakaian preloved. Pengguna dapat menelusuri katalog, mencari dan menyaring produk, menyimpan favorit, mengobrol dengan seller, memasukkan barang ke bag, melakukan checkout, memberi review, dan menjual pakaiannya sendiri. Semua data diambil dan diubah lewat **Django REST Framework** pada situs web GAIA (PWS) dari Proyek Tengah Semester, jadi web dan mobile memakai database yang sama.
+
+| Informasi | Keterangan |
+| --- | --- |
+| **Aplikasi web (deployed, PWS)** | https://danar-iqbal-gaia.pws.cs.ui.ac.id |
+| **Desain (Figma)** | [GAIA di Figma](https://www.figma.com/design/gTTsLkfL1qaaPdEomnRfKf/Gaia?node-id=1-4&t=iqtO4rdqrZvjgzCn-1) |
+| **Repositori web / backend** | [Gaia](https://github.com/Gaia-sustainable-curated-thrift/Gaia) |
+| **Repositori mobile** | [gaia-mobile](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile) |
+| **APK** | _Tautan akan ditambahkan setelah rilis (placeholder)._ |
+
+## Daftar Isi
+
+- [Anggota dan pembagian modul](#anggota-dan-pembagian-modul)
+- [Peran / aktor pengguna](#peran--aktor-pengguna)
+- [Modul yang diimplementasikan](#modul-yang-diimplementasikan)
+- [Tampilan aplikasi](#tampilan-aplikasi)
+- [Alur integrasi data mobile dan web](#alur-integrasi-data-mobile-dan-web)
+- [Sumber data (dataset)](#sumber-data-dataset)
+- [Cara menjalankan](#cara-menjalankan)
+- [Struktur proyek](#struktur-proyek)
+- [Detail modul](#modul-product--listing): [Product](#modul-product--listing), [User](#modul-user-integrasi-mobile-dan-web), [Review](#modul-review--rating), [Chat](#modul-chat--messaging), [Transaksi](#modul-transaksi)
+- [Alur kerja Git](#alur-kerja-git)
+- [Desain](#desain)
+- [APK](#apk)
+- [AI Disclosure](#ai-disclosure)
 
 ## Anggota dan pembagian modul
 
@@ -12,25 +36,378 @@ Aplikasi Flutter untuk marketplace thrifting GAIA. Aplikasi mobile mengambil dat
 | Salma Maharani | 2506586532 | Transaksi |
 | Keisha Janice Maulina Napitupulu | 2506551232 | Review & Rating |
 
-## Deskripsi aplikasi dan aktor
+## Peran / aktor pengguna
 
-GAIA Mobile membantu pengguna menemukan pakaian preloved dan menggunakan marketplace Gaia.
+| Peran | Yang dapat dilakukan di aplikasi mobile |
+| --- | --- |
+| **Guest** | Melihat katalog, mencari dan menyaring produk, membuka detail produk, dan memakai shopping bag (disimpan di perangkat). Untuk wishlist, chat, checkout, review, dan listing, guest diminta login. |
+| **Registered user** (buyer dan seller) | Semua yang bisa dilakukan guest, ditambah: mengelola profil, menyimpan wishlist, mengobrol dan menawar harga, checkout, memberi review seller, serta membuat, mengubah, dan menghapus listing sendiri. Bag tamu otomatis digabung ke bag akun saat login. |
+| **Admin / staff** | Tidak memakai aplikasi mobile. Mengelola data lewat Django admin di web dan memverifikasi pembayaran serta pengiriman lewat Manage Orders. |
 
-- **Guest:** melihat katalog dan detail produk.
-- **Pengguna terdaftar:** mengelola akun/listing, wishlist, chat, transaksi, dan review sesuai hak akses.
-- **Admin/staff:** mengelola data dan menangani verifikasi pesanan sesuai izin.
+Pembatasan akses dicek di backend, bukan hanya di UI: misalnya hanya pemilik yang boleh mengubah atau menghapus listing, dan buyer tidak bisa membeli atau mengobrol dengan listing miliknya sendiri.
 
-## Modul dan API
+## Modul yang diimplementasikan
 
-| Modul | Cakupan | Endpoint |
+| Modul | Penanggung jawab | Cakupan | Endpoint utama |
+| --- | --- | --- | --- |
+| Product / Listing | Kayla | Katalog, pencarian dan filter, detail produk, shopping bag, buat/ubah/hapus listing | `/api/products/`, `/api/product-categories/`, `/api/bag/` ([detail](#modul-product--listing)) |
+| User / Authentication | Danar | Registrasi, login (termasuk Google), profil, wishlist, keamanan akun | `/api/accounts/` ([detail](#modul-user-integrasi-mobile-dan-web)) |
+| Chat / Messaging | Devadatta | Inbox, ruang chat, foto, penawaran harga, chat seller dan Gaia Care | `/api/chat/` ([detail](#modul-chat--messaging)) |
+| Transaksi | Salma | Checkout dari bag dan daftar pesanan | `/api/transactions/` ([detail](#modul-transaksi)) |
+| Review & Rating | Keisha | Daftar, tambah, ubah, dan hapus review seller dengan rating 1-5 | `/api/reviews/` ([detail](#modul-review--rating)) |
+
+Seluruh data berasal dari endpoint Django REST Framework, bukan katalog statis di dalam aplikasi.
+
+## Tampilan aplikasi
+
+Cuplikan layar modul Product (dijalankan sebagai Flutter Web ukuran HP, terhubung ke backend Django).
+
+| Beranda | Kategori Women / Men |
+| :---: | :---: |
+| ![Beranda](docs/screenshots/product-home.jpg) | ![Kategori](docs/screenshots/product-categories.jpg) |
+
+| Pencarian dengan filter | Detail produk |
+| :---: | :---: |
+| ![Filter pencarian](docs/screenshots/product-search-filters.jpg) | ![Detail produk](docs/screenshots/product-detail.jpg) |
+
+| Add to bag (toast dan tombol "In bag") | Shopping bag |
+| :---: | :---: |
+| ![Add to bag](docs/screenshots/product-add-to-bag.jpg) | ![Shopping bag](docs/screenshots/product-bag.jpg) |
+
+| Form listing, langkah 1 (Photos) | Form listing, langkah 2 (Details) |
+| :---: | :---: |
+| ![Listing foto](docs/screenshots/product-listing-photos.jpg) | ![Listing detail](docs/screenshots/product-listing-details.jpg) |
+
+> Cuplikan layar modul User, Chat, Transaksi, dan Review dilengkapi oleh penanggung jawab masing-masing di `docs/screenshots/`. _(placeholder)_
+
+## Alur integrasi data mobile dan web
+
+Aplikasi mobile **tidak punya database sendiri untuk data utama**. Flutter berbicara dengan situs web GAIA di PWS lewat web service Django REST Framework (DRF), sehingga perubahan di mobile langsung terlihat di web dan sebaliknya.
+
+```mermaid
+flowchart LR
+    subgraph Mobile["Flutter (gaia-mobile)"]
+        UI["Halaman (widget)"] --> CTRL["Controller / Service"]
+        CTRL --> REPO["Repository / API client (package http)"]
+    end
+    REPO -- "HTTPS + JSON<br/>Authorization: Token ..." --> DRF
+    subgraph Web["Django (Gaia, PWS)"]
+        DRF["Viewset / APIView DRF"] --> SER["Serializer"]
+        SER --> ORM["Django ORM"]
+        ORM --> DB[("Database<br/>SQLite lokal / PostgreSQL produksi")]
+    end
+    WEB["Situs web (HTML + HTMX)"] --> ORM
+```
+
+Langkah umumnya:
+
+1. Pengguna melakukan aksi di layar, misalnya menekan **Add to bag**.
+2. Widget memanggil controller atau service (di sini `BagService`), yang memanggil API client (`package:http`). Request membawa header `Authorization: Token <token>` bila pengguna sudah login.
+3. Django menerima request di endpoint DRF. Permission dan throttle dicek, serializer memvalidasi data, lalu ORM membaca atau menulis tabel yang **sama dengan yang dipakai situs web**.
+4. Django membalas JSON. Flutter mem-parsing JSON menjadi model Dart (`Product`, `Conversation`, `Review`, dan lainnya) lalu memperbarui layar.
+5. Kegagalan (jaringan putus, 401, 400 dengan pesan validasi) ditangkap dan ditampilkan sebagai pesan di UI.
+
+Contoh alur lengkap, **Add to bag**:
+
+```mermaid
+sequenceDiagram
+    participant U as Pengguna
+    participant F as Flutter (BagToggleButton)
+    participant S as BagService
+    participant D as Django (POST /api/bag/)
+    participant DB as Database
+    U->>F: tekan "Add to bag"
+    F->>S: add(produk)
+    S-->>F: tombol langsung jadi "In bag" (optimistic)
+    S->>D: product_id = 7, header Token
+    D->>DB: simpan BasketItem (unik per user dan produk)
+    D-->>S: 201 Created
+    Note over S,F: Kalau server menolak (400/404/jaringan),<br/>tombol dikembalikan dan pesan error ditampilkan
+```
+
+Alur yang sama dipakai modul lain (wishlist, chat, checkout, review); perbedaannya hanya endpoint dan modelnya. Detail kontrak API tiap modul ada di bagian modul masing-masing.
+
+## Sumber data (dataset)
+
+GAIA **tidak memakai dataset publik atau API katalog eksternal**. Data berasal dari listing yang dibuat pengguna di web maupun mobile, ditambah fixture demo untuk pengembangan:
+
+- **Katalog dasar dan thrift:** command `seed_products` dan `seed_thrift_catalog` pada backend menambahkan produk contoh dan 10 kategori (Women/Men dengan Tops, Bottoms, Shoes, Bags).
+- **Katalog demo 100 produk:** `seed_demo_products` membuat 100 listing sintetis bernomor dengan ilustrasi proyek.
+- **Akun, order, dan review:** akun dibuat lewat registrasi atau login Google; `seed_account_demo` dan `seed_reviews` hanya menambah data demo untuk uji tampilan.
+
+Data demo bukan barang, pembayaran, transaksi, atau review nyata. Penjelasan lengkap ada di bagian [Sumber Data pada README backend](https://github.com/Gaia-sustainable-curated-thrift/Gaia#sumber-data-dataset).
+
+## Cara menjalankan
+
+### Prasyarat
+
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) (diuji dengan Flutter 3.47, Dart SDK `^3.13`). Cek dengan `flutter --version` dan `flutter doctor`.
+- Salah satu target: Chrome (paling mudah), emulator Android (Android Studio), atau HP Android.
+- (Opsional, untuk backend lokal) Python 3 dan repositori [Gaia](https://github.com/Gaia-sustainable-curated-thrift/Gaia).
+
+### 1. Ambil kode dan pasang dependensi
+
+```bash
+git clone https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile.git
+cd gaia-mobile
+flutter pub get
+```
+
+### 2. Jalankan aplikasi (memakai backend PWS bawaan)
+
+Tanpa konfigurasi apa pun, aplikasi memakai API di `https://danar-iqbal-gaia.pws.cs.ui.ac.id`.
+
+```bash
+# Browser (paling cepat untuk mencoba)
+flutter run -d chrome
+
+# Emulator atau HP yang tersambung
+flutter devices
+flutter run -d <id-perangkat>
+```
+
+### 3. Menjalankan dengan backend lokal (opsional)
+
+Jalankan backend dari repositori Gaia (ringkasnya; detail ada di README-nya):
+
+```bash
+cd ../Gaia
+python3 -m venv env && source env/bin/activate
+pip install -r requirements-dev.txt
+cp -n .env.example .env
+python manage.py migrate
+python manage.py seed_demo_products --username <username-akun-demo>   # opsional, data demo
+python manage.py runserver
+```
+
+Lalu arahkan Flutter ke server lokal dengan `--dart-define`. **Emulator Android** memakai `10.0.2.2` untuk menjangkau komputer host; Chrome dan simulator iOS memakai `localhost`.
+
+```bash
+flutter run \
+  --dart-define=GAIA_API_BASE_URL=http://10.0.2.2:8000/api/products/ \
+  --dart-define=GAIA_BAG_API_BASE_URL=http://10.0.2.2:8000/api/bag/ \
+  --dart-define=GAIA_USER_API_BASE_URL=http://10.0.2.2:8000/api/accounts/
+```
+
+| Variabel `--dart-define` | Dipakai untuk | Bawaan |
 | --- | --- | --- |
-| User / Authentication | Autentikasi, profil, wishlist, dan keamanan akun | `/api/accounts/`; lihat [integrasi User](#modul-user-integrasi-mobile-dan-web) |
-| Product / Listing | Katalog dan detail produk | `GET /api/products/`, `GET /api/products/<id>/`; operasi tulis memerlukan autentikasi |
-| Chat / Messaging | Inbox, ruang chat, foto, penawaran harga, chat seller dan Gaia Care | `/api/chat/`; lihat [modul Chat](#modul-chat--messaging) |
-| Transaksi | Keranjang dan pesanan | Dalam pengembangan |
-| Review & Rating | Daftar, tambah, edit, dan hapus review seller dengan rating 1-5 | `/api/reviews/`; lihat [modul Review](#modul-review--rating) |
+| `GAIA_API_BASE_URL` | Product (`/api/products/`) | PWS |
+| `GAIA_BAG_API_BASE_URL` | Shopping bag (`/api/bag/`) | PWS |
+| `GAIA_USER_API_BASE_URL` | User (`/api/accounts/`) | PWS |
+| `GAIA_CHAT_API_URL` | Chat (`/api/chat/`) | PWS |
+| `GAIA_REVIEW_API_BASE_URL` | Review (`/api/reviews/`) | PWS |
+| `GAIA_TRANSACTION_API_BASE_URL` | Transaksi (`/api/transactions/`) | PWS |
 
-Data Product berasal dari endpoint Django REST Framework, bukan katalog statis dalam aplikasi.
+Semua URL memakai alamat lengkap dengan `/` di akhir. Untuk HP fisik, gunakan alamat IP komputer yang menjalankan Django (bukan `localhost`), dan pastikan keduanya satu jaringan. HTTP lokal hanya untuk pengembangan; build rilis memakai HTTPS PWS.
+
+### 4. Analisis dan pengujian
+
+```bash
+flutter analyze
+flutter test
+```
+
+Backend: `python manage.py test` pada repositori Gaia (tes API Product ada di `products/test_api.py`).
+
+### 5. Membangun APK
+
+```bash
+flutter build apk --release
+# hasil: build/app/outputs/flutter-apk/app-release.apk
+```
+
+### Mengatasi masalah umum
+
+| Gejala | Penyebab dan solusi |
+| --- | --- |
+| Daftar produk kosong atau "Produk belum bisa dimuat" | Backend tidak terjangkau. Cek URL `--dart-define`, pastikan server jalan, dan di emulator Android pakai `10.0.2.2`. |
+| Data tidak berubah setelah deploy backend | Pastikan deploy dari `main` berhasil (PWS), lalu muat ulang aplikasi. |
+| Filter atau pencarian terasa tidak memakai server | Server lama mengabaikan parameter baru dan aplikasi menyaring ulang secara lokal, jadi hasilnya tetap benar. Deploy backend terbaru untuk efek penuh. |
+| `flutter pub get` gagal | Perbarui Flutter (`flutter upgrade`) dan pastikan Dart SDK memenuhi `^3.13`. |
+
+## Struktur proyek
+
+Proyek memakai **clean architecture berbasis fitur**: tiap modul punya tiga lapisan, dan kode yang dipakai bersama ada di `core/`.
+
+```text
+lib/
+  main.dart                       # titik masuk, tab navigasi, BagScope dan UserScope
+  app_router.dart                 # tabel rute go_router: semua halaman terdaftar di sini
+  core/
+    design_system/                # warna, tipografi, tombol, kartu, animasi, format harga
+    routing/                      # GaiaRoutes: alamat semua halaman
+    theme/                        # GaiaTheme (alias warna design system)
+  features/
+    product/   bag/   user/   chat/   review/   transaction/
+      domain/                     # entitas, interface repository, dan use case (tanpa Flutter UI, tanpa HTTP)
+      data/                       # API client, cache, penyimpanan sesi
+      presentation/               # halaman, widget, dan state (ChangeNotifier)
+test/                             # tes mengikuti struktur lib/ (features/<modul>/, app/)
+docs/                             # dokumentasi tambahan dan cuplikan layar
+```
+
+Aturan arah dependensi (presentation dan data bergantung pada domain, bukan sebaliknya):
+
+```mermaid
+flowchart LR
+    P["presentation<br/>(halaman, widget, state)"] --> D["domain<br/>(entitas, interface repository)"]
+    DA["data<br/>(API client, cache)"] --> D
+    P -. memakai .-> DA
+    P --> C["core<br/>(design system, tema)"]
+    DA --> C
+```
+
+- `domain` tidak boleh mengimpor `data`, `presentation`, widget Flutter, atau paket infrastruktur.
+- `data` tidak boleh mengimpor `presentation`.
+- `core` tidak boleh mengimpor fitur mana pun.
+
+Aturan ini dijaga oleh tes otomatis `test/architecture_test.dart`: kalau ada import yang melanggar, `flutter test` gagal dan menyebut file serta aturan yang dilanggar. Tes yang sama juga memastikan domain tidak memakai paket infrastruktur (`http`, penyimpanan perangkat, `image_picker`) dan entitas semua fitur tidak kembali memuat `fromJson`.
+
+Yang sudah dipisahkan dengan benar (semua modul):
+
+- **Entitas murni.** `Product` dan `ProductCategory` hanya berisi data. Membaca JSON adalah tugas `ProductMapper` di `data/`. Foto unggahan diwakili tipe domain `ListingPhoto`, jadi domain tidak bergantung pada `image_picker`.
+- **Bag dipisah tiga.** `BagRepository` (kontrak, di `domain/`), `ApiBagRepository` (HTTP dan penyimpanan bag tamu, di `data/`), dan `BagService` (state UI saja, di `presentation/state/`).
+- **Lapisan use case.** `GetCatalog`, `SearchProducts`, `CreateListing`, `AddToBag`, dan lainnya ada di `domain/usecases/`. Halaman dan state memanggil use case, bukan repository langsung.
+- **Chat, Review, dan Transaksi** mengikuti pola yang sama: entitas murni, `*Mapper` di `data/`, interface `*Repository` di `domain/` (diimplementasikan `ChatApi`, `ReviewApi`, `TransactionApi`), dan use case (`GetConversations`, `SendOffer`, `GetReviews`, `SaveReview`, `GetTransactions`, ...). Halaman hanya mengenal interface, jadi API palsu bisa dipasang di tes. Wishlist di modul User memakai `WishlistMapper`.
+
+Kompromi yang masih ada (jujur, supaya bisa dijelaskan):
+
+- Modul **User** (login, profil, wishlist) belum punya interface repository dan use case: `UserApi` dan `UserSession` dipanggil langsung oleh halaman akun. Hanya pembacaan JSON wishlist yang sudah dipindah ke `WishlistMapper`.
+- Pengecualian error (`ChatApiException`, `ReviewApiException`) masih didefinisikan di `data/` dan ditangkap langsung oleh halaman.
+- `UserSession` (di `features/user/data`) dipakai fitur lain untuk token login, sehingga ada ketergantungan lintas fitur ke autentikasi.
+- `BagService` membuat `ApiBagRepository` sebagai bawaan bila tidak diberi repository, jadi lapisan presentation mengenal implementasi data. Itu titik perakitan sederhana (tanpa dependency injection).
+
+### Routing (go_router)
+
+Perpindahan antarhalaman memakai paket **go_router**. Semua rute terdaftar di satu tempat, `lib/app_router.dart`; alamatnya ada di `core/routing/gaia_routes.dart`.
+
+| Alamat | Halaman | Data lewat `extra` |
+| --- | --- | --- |
+| `/` | Beranda bertab (Home, Chat, Jual, Transaksi, Akun) | - |
+| `/product/:id` | Detail produk | produk dan repository |
+| `/search` | Hasil pencarian | kata kunci, aksi bag |
+| `/collection` | Koleksi produk | judul, departemen, kategori |
+| `/listing` | Form jual / ubah listing | produk (kalau mengubah) |
+| `/chat/:id` | Ruang chat | percakapan dan token |
+| `/login`, `/register` | Masuk dan daftar | `true` kalau harus kembali ke halaman sebelumnya |
+| `/reviews/form` | Form review | review (kalau mengubah) |
+
+- Halaman memanggil `context.push(GaiaRoutes.xxx, extra: ...)` dan menunggu hasilnya (misalnya `true` kalau produk diedit), jadi halaman tidak lagi saling mengimpor.
+- Semua rute memakai transisi slide yang sama (`gaiaTransitionPage`). Rute yang butuh data dan dibuka tanpa data (misalnya web dimuat ulang) kembali ke beranda.
+- Dialog, bottom sheet bag, dan sub-halaman kecil di dalam satu modul tetap memakai `Navigator`, yang berjalan berdampingan dengan go_router.
+- Dites di `test/app_router_test.dart`.
+
+Satu tema bersama dipakai seluruh modul: palet warna ada di `GaiaColors` (`core/design_system/`) dan `GaiaTheme` hanya memakai nama-nama alias dari warna yang sama, jadi Product, Chat, dan Review selalu seragam.
+
+## Modul Product / Listing
+
+Penanggung jawab: **Kayla Kirana Ali Trimardhany (2506603854)**.
+
+Modul ini mengurus semua yang berkaitan dengan barang: menelusuri katalog, mencari dan menyaring, melihat detail, menaruh ke bag, dan menjual barang sendiri.
+
+### Fitur
+
+- **Katalog:** beranda dengan banner, kategori Women/Men (Top, Bottoms, Bags, Shoes), bagian "Picked For You" (6 produk terbaru), halaman koleksi per departemen dengan tab kategori, dan tombol Home yang menggulung ke atas bila ditekan saat sudah di Home.
+- **Pencarian dan filter:** pencarian dikerjakan **server** (judul, deskripsi, tag, kategori) dengan debounce 300 ms. Filter harga, gender, kategori, dan kondisi juga dikirim ke server sehingga HP hanya mengunduh produk yang cocok.
+- **Detail produk:** foto, harga, kondisi, rating seller, jumlah penyimpan wishlist, tombol chat seller, dan rekomendasi "Also see" (6 produk). Di tablet foto dan info tampil berdampingan.
+- **Shopping bag:** tombol **Add to bag / In bag** yang bekerja dua arah: tekan sekali untuk menambah, tekan lagi untuk mengeluarkan (dengan toast dan Undo). Tampilan berubah **seketika** (optimistic UI) dan dikembalikan bila server menolak. Badge jumlah barang di ikon bag. Bag tamu disimpan di perangkat dan digabung ke akun saat login. Setiap listing hanya satu barang, jadi tidak ada jumlah.
+- **Listing (CRUD):** buat listing lewat form 3 langkah (Photos, Details, Review) dengan validasi per langkah, urutan foto bisa diatur dengan drag, serta ubah dan hapus listing milik sendiri. Peringatan muncul bila pengguna meninggalkan form yang belum disimpan.
+- **Offline dan performa:** katalog, detail produk, dan kategori disimpan di perangkat dan dipakai bila jaringan gagal. Home dan "Also see" hanya meminta satu halaman kecil dari server, tidak seluruh katalog.
+- **UI dan animasi:** transisi halaman geser, kapsul tab yang bergeser, badge dan tombol dengan umpan balik sentuhan, filter yang membuka halus, serta tata letak yang menyesuaikan HP dan tablet.
+
+### Endpoint yang dipakai
+
+| Metode | Endpoint | Fungsi |
+| --- | --- | --- |
+| GET | `/api/products/` | Daftar produk tersedia. Mendukung parameter di bawah. |
+| GET | `/api/products/<id>/` | Detail produk, termasuk `seller_average_rating`, `seller_review_count`, `wishlist_count`. |
+| POST | `/api/products/` | Buat listing (multipart dengan foto, atau JSON). Perlu token. |
+| PATCH | `/api/products/<id>/` | Ubah listing sendiri. |
+| DELETE | `/api/products/<id>/` | Hapus (soft delete) listing sendiri; 204. |
+| GET | `/api/product-categories/` | Daftar sub-kategori beserta departemennya. |
+| GET, POST, DELETE | `/api/bag/` | Isi bag akun, tambah produk, keluarkan produk. Perlu token. |
+| POST | `/api/bag/merge/` | Gabungkan bag tamu ke bag akun setelah login. |
+
+Parameter `GET /api/products/` (semuanya opsional):
+
+| Parameter | Fungsi |
+| --- | --- |
+| `search` | Cari di judul, deskripsi, style tags, kategori |
+| `category` | ID kategori |
+| `department` | `women` atau `men` |
+| `condition` | `excellent`, `good`, `signs_of_wear` (boleh beberapa, dipisah koma) |
+| `min_price`, `max_price` | Rentang harga (rupiah) |
+| `ordering` | `price`, `-price`, `created_at`, `-created_at` |
+| `page`, `page_size` | Pagination (maks. 50 per halaman). Tanpa dua parameter ini respons berupa list lengkap, jadi web dan versi lama tidak rusak. |
+
+Parameter yang salah (misalnya `min_price=abc`) dijawab `400` dengan pesan per field. Backend membatasi laju permintaan Product (300 per menit untuk tamu, 600 untuk akun login) dan menjawab kesalahan tak terduga sebagai JSON, bukan halaman HTML.
+
+Contoh respons satu produk (nilai hanya contoh):
+
+```json
+{
+  "id": 7,
+  "title": "Burberry Trench Coat",
+  "slug": "burberry-trench-coat",
+  "price": 300000,
+  "category": 3,
+  "category_name": "Tops",
+  "department": "Women",
+  "condition": "good",
+  "seller_name": "seller",
+  "image_url": "https://.../media/products/...jpg",
+  "created_at": "2026-12-01T09:30:00Z"
+}
+```
+
+### Arsitektur modul Product
+
+Modul ini dipisah menjadi lapisan supaya tiap bagian mudah dijelaskan dan diuji:
+
+```mermaid
+flowchart TD
+    Page["Halaman (presentation/pages)"] --> Ctrl["ProductCatalogController<br/>(ChangeNotifier: loading / ready / error)"]
+    Page --> Bag["BagService + BagScope<br/>(ChangeNotifier + InheritedNotifier)"]
+    Ctrl --> UC["Use case produk<br/>(GetCatalog, SearchProducts, CreateListing, ...)"]
+    Bag --> BUC["Use case bag<br/>(LoadBag, AddToBag, RemoveFromBag)"]
+    UC --> Repo["ProductRepository<br/>(interface, domain)"]
+    BUC --> BRepo["BagRepository<br/>(interface, domain)"]
+    Repo --> Api["ProductApi + ProductMapper<br/>(HTTP + cache offline)"]
+    BRepo --> BApi["ApiBagRepository<br/>(HTTP + bag tamu di perangkat)"]
+    Api --> Backend[("Django REST API")]
+    BApi --> Backend
+```
+
+| Lapisan | File (di `lib/features/product/` kecuali disebut lain) | Tugas |
+| --- | --- | --- |
+| Presentation: halaman | `presentation/pages/` : `product_home_page`, `product_collection_page`, `product_search_page`, `product_page`, `product_listing_page` | Menampilkan data dan menerima aksi pengguna |
+| Presentation: widget | `presentation/widgets/` : `product_detail_sections`, `listing_form_parts`, `product_catalog_view`, `save_product_button`, `gaia_price_condition_filter`, `price_range_fields`, `no_results` | Potongan UI yang dipakai halaman |
+| Presentation: state | `presentation/state/product_catalog_controller.dart`; bag di `features/bag/presentation/state/bag_service.dart` | Mengelola status loading, sukses, dan error; menyimpan isi bag |
+| Domain: use case | `domain/usecases/` : `catalog_usecases`, `listing_usecases`; bag di `features/bag/domain/usecases/bag_usecases.dart` | Satu kemampuan = satu kelas kecil, dipanggil halaman dan state |
+| Domain: kontrak dan entitas | `domain/repositories/product_repository.dart`, `domain/entities/` : `product`, `product_category`, `listing_photo`; bag di `features/bag/domain/repositories/bag_repository.dart` | Interface yang dipakai UI (tanpa tahu soal HTTP) dan entitas data murni |
+| Data | `data/product_api.dart`, `data/product_mapper.dart`; bag di `features/bag/data/api_bag_repository.dart` | Implementasi HTTP, pagination, cache offline, dan penerjemah JSON |
+| Core (bersama) | `lib/core/design_system/` : `gaia_design.dart` (pintu masuk yang mengekspor `gaia_tokens`, `gaia_buttons`, `gaia_feedback`, `gaia_navigation`, `gaia_layout`, `gaia_cards`), `gaia_motion`, `gaia_format` | Komponen UI bersama, animasi, format harga |
+
+Keputusan desain utama:
+
+- **State management dengan `ChangeNotifier`.** `ProductCatalogController` menyimpan status daftar (loading, ready, error) dan memberi tahu UI lewat `ListenableBuilder`. Bila dua pemuatan berjalan berurutan, hanya hasil yang terbaru dipakai. `BagService` dibagikan ke seluruh app lewat `BagScope` (`InheritedNotifier`).
+- **UI bergantung pada interface, bukan HTTP.** Halaman memakai `ProductRepository`; `ProductApi` hanyalah satu implementasinya. Tes memakai repository dalam memori tanpa jaringan sama sekali.
+- **Optimistic UI.** Tombol bag dan wishlist berubah seketika dan dikembalikan bila server menolak, supaya aplikasi terasa responsif.
+- **Cache dibuang setelah perubahan.** Setelah membuat, mengubah, atau menghapus listing, cache katalog dan detail dihapus agar tidak menampilkan data basi.
+- **Filter dikerjakan server, dicek ulang di klien.** Server lama mengabaikan parameter baru, jadi klien tetap menyaring hasilnya supaya selalu benar.
+
+### Konfigurasi
+
+Lihat tabel `--dart-define` di [Cara menjalankan](#cara-menjalankan). Modul ini memakai `GAIA_API_BASE_URL` dan `GAIA_BAG_API_BASE_URL`.
+
+### Pengujian modul Product
+
+```bash
+flutter test test/features/product test/features/bag
+```
+
+Tes mencakup: toggle bag (tambah, keluarkan, ditolak server), bag tidak menambah dua kali, swipe hapus dengan Undo, form listing 3 langkah dan keyboard, search dan filter yang dikirim ke server, cache offline, pagination DRF, controller (loading/ready/error), repository dalam memori, serta tata letak tablet. Aturan arsitektur dijaga oleh `test/architecture_test.dart`.
+
 
 ## Modul User: integrasi mobile dan web
 
@@ -170,7 +547,7 @@ dibangun dan dijalankan di emulator Android.
 
 Tema aplikasi dan halaman Review memakai warna, font, dan logo dari website
 GAIA. Pengaturannya ada di
-`lib/theme/gaia_theme.dart`.
+`lib/core/theme/gaia_theme.dart`.
 
 Penjelasan alur kode dan langkah demo ada di
 [panduan modul Review](docs/review-rating.md).
@@ -242,36 +619,49 @@ flutter run --dart-define=GAIA_CHAT_API_URL=http://10.0.2.2:8000/api/chat/
 ### Pengujian
 
 Backend: `python manage.py test chat` (tes API ada di `chat/test_api.py`).
-Flutter: `flutter test test/chat_test.dart` menguji inbox, kirim pesan dengan token,
+Flutter: `flutter test test/features/chat` menguji inbox, kirim pesan dengan token,
 penawaran buyer, jawaban seller, sesi berakhir, dan tombol Chat Seller untuk guest.
 
-## Alur integrasi data
+## Modul Transaksi
 
-Flutter mengirim request HTTP ke endpoint DRF di situs Django Gaia. Viewset mengambil atau mengubah data model, serializer mengirim JSON, lalu Flutter mem-parsing JSON menjadi model `Product` untuk ditampilkan di katalog dan detail. Perubahan listing melalui API dibatasi untuk pengguna terautentikasi dan pemilik listing.
+Penanggung jawab: **Salma Maharani (2506586532)**.
 
-Endpoint bawaan: `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/products/`. Untuk emulator Android dengan server Django lokal, jalankan:
+Modul ini menangani checkout dari shopping bag dan daftar pesanan, memakai endpoint `/api/transactions/` (default `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/transactions/`, dapat diganti dengan `GAIA_TRANSACTION_API_BASE_URL`). Kode Flutter ada di `lib/features/transaction/presentation/pages/transaction_page.dart`, `lib/features/transaction/data/transaction_api.dart`, dan `lib/features/transaction/domain/entities/transaction.dart`; checkout berkelompok dari bag ada di `lib/features/bag/presentation/pages/shopping_bag_page.dart`.
 
-```bash
-flutter run --dart-define=GAIA_API_BASE_URL=http://10.0.2.2:8000/api/products/
-```
+_(Penjelasan fitur, kontrak API, dan pengujian modul Transaksi dilengkapi oleh penanggung jawab. placeholder)_
 
-Pada perangkat fisik, gunakan alamat IP komputer yang menjalankan Django.
+## Alur kerja Git
+
+Ketentuan kerja tim pada repositori ini:
+
+- **Branch per fitur atau perbaikan**, dengan nama yang menjelaskan isinya, misalnya `feat/product-mobile`, `feat/chat-mobile`, `fix/review-retry-pagination`. Tidak ada yang bekerja langsung di `main`.
+- **Commit kecil dan deskriptif** dengan awalan jenis perubahan (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`), misalnya `feat(product): add search and filters on the server`.
+- **Pull Request ke `main`**, ditinjau anggota lain sebelum di-merge. `main` harus selalu bisa dibangun dan lulus tes.
+- **Sebelum membuat PR**, gabungkan `main` terbaru ke branch (`git merge origin/main`), selesaikan konflik, lalu jalankan `flutter analyze` dan `flutter test`.
+- Backend dan mobile dikerjakan di dua repositori. Perubahan API di Gaia di-merge dan di-deploy ke PWS (dari `main`) lebih dulu, baru dipakai Flutter.
 
 ## Desain
 
-[Figma GAIA](https://www.figma.com/design/gTTsLkfL1qaaPdEomnRfKf/Gaia?node-id=1-4&t=S3z03qUIKvsz1lNL-1)
-
-## Menjalankan
-
-```bash
-flutter pub get
-flutter run
-```
+[GAIA di Figma](https://www.figma.com/design/gTTsLkfL1qaaPdEomnRfKf/Gaia?node-id=1-4&t=iqtO4rdqrZvjgzCn-1)
 
 ## APK
 
-Tautan APK akan ditambahkan setelah rilis.
+_Tautan APK akan ditambahkan setelah rilis. (placeholder)_
+
+Untuk membangun sendiri, lihat [Membangun APK](#5-membangun-apk).
 
 ## AI Disclosure
 
-OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode ditinjau serta diuji oleh pengembang; keputusan desain dan integrasi menjadi tanggung jawab tim.
+_Bagian ini akan dilengkapi. (placeholder)_ Kerangka yang akan diisi:
+
+| Pertanyaan | Isi |
+| --- | --- |
+| Alat AI yang digunakan | _TODO_ |
+| Strategi prompt | _TODO_ |
+| Tujuan penggunaan | _TODO_ |
+| Keterbatasan AI yang ditemui | _TODO_ |
+| Perbaikan manual yang dilakukan | _TODO_ |
+
+Catatan yang sudah ada sebelumnya:
+
+OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode ditinjau serta diuji oleh pengembang; keputusan desain dan integrasi menjadi tanggung jawab tim. Catatan penggunaan AI khusus modul Review ada di bagian [Modul Review & Rating](#modul-review--rating).
