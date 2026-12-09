@@ -19,27 +19,87 @@ class TransactionApi implements TransactionRepository {
   final http.Client _client;
   final String _baseUrl;
 
+  Future<dynamic> _request(
+    String token,
+    String path, {
+    Map<String, Object>? data,
+  }) async {
+    final request = http.Request(
+      data == null ? 'GET' : 'POST',
+      Uri.parse(_baseUrl).resolve(path),
+    )..followRedirects = false;
+    request.headers.addAll({
+      'Accept': 'application/json',
+      'Authorization': 'Token $token',
+    });
+    if (data != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(data);
+    }
+    final response = await (() async => http.Response.fromStream(
+      await _client.send(request),
+    ))().timeout(const Duration(seconds: 20));
+    if (response.statusCode == 401) {
+      throw const TransactionApiException(
+        'Sesi login habis. Silakan masuk kembali.',
+      );
+    }
+    dynamic body;
+    try {
+      body = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw const TransactionApiException('Respons transaksi tidak sesuai.');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = body is Map ? body['detail'] ?? body['error'] : null;
+      throw TransactionApiException(
+        detail?.toString() ??
+            'Permintaan transaksi gagal (${response.statusCode}).',
+        refreshBag: response.statusCode == 409,
+      );
+    }
+    return body;
+  }
+
+  Future<List<Transaction>> checkout(
+    String token,
+    Map<String, String> shippingAndPayment,
+    Map<int, int> expectedPrices,
+  ) async {
+    final result = await _request(
+      token,
+      'checkout/',
+      data: {
+        ...shippingAndPayment,
+        'product_ids': expectedPrices.keys.toList(),
+        'expected_prices': {
+          for (final entry in expectedPrices.entries)
+            '${entry.key}': entry.value,
+        },
+      },
+    );
+    if (result is! Map || result['orders'] is! List) {
+      throw const TransactionApiException('Respons checkout tidak sesuai.');
+    }
+    return (result['orders'] as List)
+        .map((row) => TransactionMapper.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<Transaction> fetchTransaction(String token, int id) async {
+    final result = await _request(token, '$id/');
+    if (result is! Map<String, dynamic>) {
+      throw const TransactionApiException(
+        'Format detail pesanan tidak sesuai.',
+      );
+    }
+    return TransactionMapper.fromJson(result);
+  }
+
   @override
   Future<List<Transaction>> fetchTransactions(String token) async {
-    final response = await _client
-        .get(
-          Uri.parse(_baseUrl),
-          headers: {
-            'Accept': 'application/json',
-            'Authorization': 'Token $token',
-          },
-        )
-        .timeout(const Duration(seconds: 20));
-
-    if (response.statusCode == 401) {
-      throw Exception('Sesi login habis. Silakan login kembali.');
-    }
-
-    if (response.statusCode != 200) {
-      throw Exception('Gagal mengambil transaksi (${response.statusCode}).');
-    }
-
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    final decoded = await _request(token, '');
 
     final List rows;
     if (decoded is List) {
@@ -57,4 +117,12 @@ class TransactionApi implements TransactionRepository {
 
   @override
   void close() => _client.close();
+}
+
+class TransactionApiException implements Exception {
+  const TransactionApiException(this.message, {this.refreshBag = false});
+  final String message;
+  final bool refreshBag;
+  @override
+  String toString() => message;
 }

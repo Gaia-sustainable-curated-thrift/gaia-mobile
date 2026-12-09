@@ -9,9 +9,10 @@ import '../../../../core/theme/gaia_theme.dart';
 
 /// Satu form untuk tambah dan edit. Saat edit, pesanan tidak dapat diganti.
 class ReviewFormPage extends StatefulWidget {
-  const ReviewFormPage({super.key, required this.api, this.review});
+  const ReviewFormPage({super.key, required this.api, this.review, this.order});
   final ReviewRepository api;
   final Review? review;
+  final ReviewOrder? order;
   @override
   State<ReviewFormPage> createState() => _ReviewFormPageState();
 }
@@ -42,7 +43,12 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     if (!_initialized) {
       _initialized = true;
       _token = _session.api.token;
-      if (widget.review == null && _sameSession) _loadOrders();
+      if (widget.order case final order?) {
+        _orders.add(order);
+        _orderId = order.id;
+      } else if (widget.review == null && _sameSession) {
+        _loadOrders();
+      }
     }
   }
 
@@ -201,7 +207,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                                       ),
                                     ),
                                 ],
-                                onChanged: _saving
+                                onChanged: _saving || widget.order != null
                                     ? null
                                     : (value) =>
                                           setState(() => _orderId = value),

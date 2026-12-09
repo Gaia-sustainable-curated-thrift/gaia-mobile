@@ -15,6 +15,12 @@ class Transaction {
     this.courier = '',
     this.trackingNumber = '',
     this.statusNote = '',
+    this.productId,
+    this.recipient = '',
+    this.phone = '',
+    this.address = '',
+    this.canChatSeller = false,
+    this.canReview = false,
   });
 
   final int id;
@@ -32,4 +38,7 @@ class Transaction {
   final String courier;
   final String trackingNumber;
   final String statusNote;
+  final int? productId;
+  final String recipient, phone, address;
+  final bool canChatSeller, canReview;
 }

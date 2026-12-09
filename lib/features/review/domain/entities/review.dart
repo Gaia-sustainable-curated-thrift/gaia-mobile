@@ -8,12 +8,22 @@ class Review {
     required this.title,
     required this.comment,
     required this.isOwner,
+    this.helpfulCount = 0,
+    this.hasVoted = false,
+    this.hasReported = false,
+    this.canReply = false,
+    this.sellerReply = '',
   });
 
   final int id, rating;
   final String sellerName, reviewerName, title, comment;
   final bool isOwner;
+  final int helpfulCount;
+  final bool hasVoted, hasReported, canReply;
+  final String sellerReply;
 }
+
+enum ReviewReportReason { spam, offensive, privacy, other }
 
 class ReviewOrder {
   const ReviewOrder({required this.id, required this.label});

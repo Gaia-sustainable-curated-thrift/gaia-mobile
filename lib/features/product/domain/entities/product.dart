@@ -10,6 +10,7 @@ class Product {
     required this.categoryName,
     required this.sellerName,
     required this.imageUrl,
+    this.checkoutPrice,
     this.createdAt,
     this.department,
     this.sellerAverageRating,
@@ -24,6 +25,7 @@ class Product {
   final String title;
   final String description;
   final int price;
+  final int? checkoutPrice;
   final String condition;
   final String categoryName;
   final String sellerName;

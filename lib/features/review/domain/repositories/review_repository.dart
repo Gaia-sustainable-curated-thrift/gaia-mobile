@@ -21,5 +21,14 @@ abstract class ReviewRepository {
 
   Future<void> delete(int id, {required String token});
 
+  Future<void> toggleHelpful(int id, {required String token});
+  Future<void> reply(int id, {required String token, required String? text});
+  Future<void> report(
+    int id, {
+    required String token,
+    required ReviewReportReason reason,
+    required String details,
+  });
+
   void close();
 }

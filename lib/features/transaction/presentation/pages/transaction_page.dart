@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/routing/gaia_routes.dart';
 
 import '../../domain/entities/transaction.dart';
 import '../../data/transaction_api.dart';
@@ -432,6 +435,14 @@ class _TransactionPageState extends State<TransactionPage> {
                       Text('Keterangan: ${transaction.statusNote}'),
                     ],
                   ],
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () => context.push<void>(
+                      GaiaRoutes.transaction(transaction.id),
+                    ),
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: const Text('Detail pesanan'),
+                  ),
                 ],
               ),
             ),

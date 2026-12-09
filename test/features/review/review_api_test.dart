@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:gaia_mobile/features/review/data/review_api.dart';
+import 'package:gaia_mobile/features/review/domain/entities/review.dart';
 
 http.Response json(Object body, [int status = 200]) => http.Response(
   jsonEncode(body),
@@ -12,6 +13,43 @@ http.Response json(Object body, [int status = 200]) => http.Response(
 );
 
 void main() {
+  test(
+    'helpful, seller reply and report use authenticated review actions',
+    () async {
+      final requests = <http.Request>[];
+      final api = ReviewApi(
+        client: MockClient((request) async {
+          requests.add(request);
+          expect(request.headers['Authorization'], 'Token account');
+          return json({});
+        }),
+      );
+      addTearDown(api.close);
+
+      await api.toggleHelpful(7, token: 'account');
+      await api.reply(7, token: 'account', text: ' Terima kasih ');
+      await api.reply(7, token: 'account', text: null);
+      await api.report(
+        7,
+        token: 'account',
+        reason: ReviewReportReason.privacy,
+        details: ' Data pribadi ',
+      );
+
+      expect(requests.map((r) => '${r.method} ${r.url.path}'), [
+        'POST /api/reviews/7/helpful/',
+        'POST /api/reviews/7/reply/',
+        'DELETE /api/reviews/7/reply/',
+        'POST /api/reviews/7/report/',
+      ]);
+      expect(jsonDecode(requests[1].body), {'reply': 'Terima kasih'});
+      expect(jsonDecode(requests.last.body), {
+        'reason': 'privacy',
+        'details': 'Data pribadi',
+      });
+    },
+  );
+
   test('public review JSON is parsed without a token', () async {
     final api = ReviewApi(
       client: MockClient((request) async {
