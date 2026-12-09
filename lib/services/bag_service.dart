@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/product.dart';
+import '../repositories/product_repository.dart';
 import 'product_api.dart';
 import 'user_session.dart';
 
@@ -18,10 +19,23 @@ class BagException implements Exception {
 
 /// Guest IDs stay on this device. Account items are authoritative on the server.
 class BagService extends ChangeNotifier {
-  BagService(this.session, {http.Client? client, ProductApi? products})
+  BagService(this.session, {http.Client? client, ProductRepository? products})
     : _client = client ?? http.Client(),
       _products = products ?? ProductApi() {
     session.addListener(_sessionChanged);
+    _loadGuestIds();
+  }
+
+  bool contains(int productId) => _bagIds.contains(productId);
+
+  /// Jumlah barang di bag (untuk badge).
+  int get count => _bagIds.length;
+
+  // Bag tamu disimpan di perangkat, jadi bisa langsung dibaca saat app dibuka.
+  Future<void> _loadGuestIds() async {
+    if (session.api.token != null) return;
+    _bagIds.addAll(await _guestIds());
+    if (!_disposed) notifyListeners();
   }
 
   static const endpoint = String.fromEnvironment(
@@ -31,8 +45,11 @@ class BagService extends ChangeNotifier {
   static const _guestKey = 'gaia_guest_bag_ids';
   final UserSession session;
   final http.Client _client;
-  final ProductApi _products;
+  final ProductRepository _products;
   Future<void> _queue = Future.value();
+
+  // ID produk yang sudah ada di bag, buat tombol "Add to bag" di semua halaman.
+  final Set<int> _bagIds = {};
   bool _disposed = false;
   String? mergeWarning;
 
@@ -149,7 +166,9 @@ class BagService extends ChangeNotifier {
       final ids = (await _guestIds()).toSet();
       if (ids.isEmpty) return <Product>[];
       final all = await _products.fetchProducts();
-      return all.where((p) => ids.contains(p.id)).toList();
+      final inBag = all.where((p) => ids.contains(p.id)).toList();
+      _rememberIds(inBag);
+      return inBag;
     }
     await _mergeGuest(token);
     final data = await _request('GET', '', token);
@@ -159,39 +178,70 @@ class BagService extends ChangeNotifier {
     final products = (data['items'] as List)
         .map((row) => Product.fromJson(row as Map<String, dynamic>))
         .toList();
+    _rememberIds(products);
     if (!_disposed) notifyListeners();
     return products;
   });
 
-  Future<void> add(Product product) => _serial(() async {
-    final token = session.api.token;
-    if (token == null) {
-      final ids = await _guestIds();
-      if (!ids.contains(product.id)) {
-        if (ids.length >= 100) {
-          throw Exception('Keranjang guest maksimal 100 produk.');
-        }
-        ids.add(product.id);
-        await _writeGuestIds(ids);
-      }
-    } else {
-      await _mergeGuest(token);
-      await _request('POST', '', token, {'product_id': product.id});
-    }
-    if (!_disposed) notifyListeners();
-  });
+  void _rememberIds(List<Product> products) {
+    _bagIds
+      ..clear()
+      ..addAll(products.map((p) => p.id));
+  }
 
-  Future<void> remove(Product product) => _serial(() async {
-    final token = session.api.token;
-    if (token == null) {
-      final ids = await _guestIds();
-      ids.remove(product.id);
-      await _writeGuestIds(ids);
-    } else {
-      await _request('DELETE', '', token, {'product_id': product.id});
+  Future<void> add(Product product) async {
+    // Sudah ada di bag (atau sedang ditambahkan): tidak perlu dua kali.
+    // Tiap listing hanya satu barang, jadi jumlahnya tidak bisa bertambah.
+    if (!_bagIds.add(product.id)) return;
+    // Tombol langsung berubah jadi "In bag" tanpa nunggu server.
+    if (!_disposed) notifyListeners();
+    try {
+      await _serial(() async {
+        final token = session.api.token;
+        if (token == null) {
+          final ids = await _guestIds();
+          if (!ids.contains(product.id)) {
+            if (ids.length >= 100) {
+              throw Exception('Keranjang guest maksimal 100 produk.');
+            }
+            ids.add(product.id);
+            await _writeGuestIds(ids);
+          }
+        } else {
+          await _mergeGuest(token);
+          await _request('POST', '', token, {'product_id': product.id});
+        }
+      });
+    } catch (_) {
+      _bagIds.remove(product.id);
+      if (!_disposed) notifyListeners();
+      rethrow;
     }
     if (!_disposed) notifyListeners();
-  });
+  }
+
+  Future<void> remove(Product product) async {
+    // Hilang dari penanda dulu supaya tombol langsung berubah; dikembalikan
+    // kalau server menolak.
+    _bagIds.remove(product.id);
+    if (!_disposed) notifyListeners();
+    try {
+      await _serial(() async {
+        final token = session.api.token;
+        if (token == null) {
+          final ids = await _guestIds();
+          ids.remove(product.id);
+          await _writeGuestIds(ids);
+        } else {
+          await _request('DELETE', '', token, {'product_id': product.id});
+        }
+      });
+    } catch (_) {
+      _bagIds.add(product.id);
+      if (!_disposed) notifyListeners();
+      rethrow;
+    }
+  }
 
   @override
   void dispose() {

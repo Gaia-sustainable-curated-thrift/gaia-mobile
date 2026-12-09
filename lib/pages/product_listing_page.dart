@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_format.dart';
+import '../design_system/gaia_motion.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
+import '../repositories/product_repository.dart';
 import '../services/product_api.dart';
 import '../services/user_session.dart';
 import 'user/account_forms.dart';
+import 'listing_form_parts.dart';
 import 'product_search_page.dart';
 import 'user/account_sections.dart';
 import 'bag_actions.dart';
 
 class ProductListingPage extends StatefulWidget {
   const ProductListingPage({super.key, this.api, this.onBack, this.product});
-  final ProductApi? api;
+  final ProductRepository? api;
   final VoidCallback? onBack;
   final Product? product;
 
@@ -23,13 +26,18 @@ class ProductListingPage extends StatefulWidget {
 }
 
 class ProductListingPageState extends State<ProductListingPage> {
+  /// Halaman listing yang sedang aktif. main.dart memakainya untuk bertanya
+  /// "yakin keluar?" sebelum pindah tab, tanpa GlobalKey (yang bisa bentrok
+  /// saat animasi pindah tab masih berjalan).
+  static ProductListingPageState? current;
+
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _price = TextEditingController();
   final _search = TextEditingController();
   final _picker = ImagePicker();
   final List<XFile> _photos = [];
-  late final ProductApi _api;
+  late final ProductRepository _api;
   Future<List<ProductCategory>>? _categories;
   ProductCategory? _category;
   String _condition = 'good';
@@ -63,11 +71,12 @@ class ProductListingPageState extends State<ProductListingPage> {
   @override
   void initState() {
     super.initState();
+    current = this;
     _api = widget.api ?? ProductApi();
     final product = widget.product;
     if (product != null) {
       _title.text = product.title;
-      _price.text = _PriceFormatter()
+      _price.text = ThousandsFormatter()
           .formatEditUpdate(
             TextEditingValue.empty,
             TextEditingValue(text: '${product.price}'),
@@ -87,6 +96,7 @@ class ProductListingPageState extends State<ProductListingPage> {
 
   @override
   void dispose() {
+    if (identical(current, this)) current = null;
     _title.dispose();
     _price.dispose();
     _search.dispose();
@@ -139,9 +149,7 @@ class ProductListingPageState extends State<ProductListingPage> {
       if (session?.api.token == null) {
         await Navigator.push(
           context,
-          MaterialPageRoute<void>(
-            builder: (_) => const LoginPage(returnToPrevious: true),
-          ),
+          gaiaPageRoute<void>((_) => const LoginPage(returnToPrevious: true)),
         );
         if (!mounted || session?.api.token == null) return;
       }
@@ -203,8 +211,7 @@ class ProductListingPageState extends State<ProductListingPage> {
             constraints: const BoxConstraints(maxWidth: 800),
             child: Form(
               key: _form,
-              child: ListView(
-                padding: EdgeInsets.zero,
+              child: Column(
                 children: [
                   GaiaNavBar(
                     onBack: _goBack,
@@ -216,8 +223,8 @@ class ProductListingPageState extends State<ProductListingPage> {
                       FocusScope.of(context).unfocus();
                       await Navigator.push(
                         context,
-                        MaterialPageRoute<void>(
-                          builder: (routeContext) => ProductSearchPage(
+                        gaiaPageRoute<void>(
+                          (routeContext) => ProductSearchPage(
                             initialQuery: query.trim(),
                             api: _api,
                             onWishlist: () => openWishlist(routeContext),
@@ -228,52 +235,63 @@ class ProductListingPageState extends State<ProductListingPage> {
                       if (mounted) _search.clear();
                     },
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      // Dragging the form closes the keyboard so it never hides a field.
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       children: [
-                        Text(
-                          _editing ? 'Edit listing' : 'List an item',
-                          style: GaiaText.heading.copyWith(
-                            color: GaiaColors.green,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        _stepHeader(),
-                        const SizedBox(height: 16),
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 250),
-                          alignment: Alignment.topCenter,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 250),
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: SlideTransition(
-                                    position: Tween(
-                                      begin: const Offset(.06, 0),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: child,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                _editing ? 'Edit listing' : 'List an item',
+                                style: GaiaText.heading.copyWith(
+                                  color: GaiaColors.green,
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              ListingStepHeader(steps: _steps, current: _step),
+                              const SizedBox(height: 16),
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 250),
+                                alignment: Alignment.topCenter,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 250),
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                        opacity: animation,
+                                        child: SlideTransition(
+                                          position: Tween(
+                                            begin: const Offset(.06, 0),
+                                            end: Offset.zero,
+                                          ).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: KeyedSubtree(
+                                    key: ValueKey(_steps[_step]),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: switch (_steps[_step]) {
+                                        'Photos' => _photosStep(),
+                                        'Details' => _detailsStep(),
+                                        _ => _reviewStep(),
+                                      },
+                                    ),
                                   ),
                                 ),
-                            child: KeyedSubtree(
-                              key: ValueKey(_steps[_step]),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: switch (_steps[_step]) {
-                                  'Photos' => _photosStep(),
-                                  'Details' => _detailsStep(),
-                                  _ => _reviewStep(),
-                                },
                               ),
-                            ),
+                              const SizedBox(height: 24),
+                              _stepButtons(),
+                              const GaiaBottomScrollSpace(),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        _stepButtons(),
-                        const GaiaBottomScrollSpace(),
                       ],
                     ),
                   ),
@@ -288,45 +306,8 @@ class ProductListingPageState extends State<ProductListingPage> {
 
   List<String> get _steps => [if (!_editing) 'Photos', 'Details', 'Review'];
 
-  Widget _stepHeader() => Row(
-    children: [
-      for (var i = 0; i < _steps.length; i++) ...[
-        if (i > 0)
-          Expanded(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              height: 2,
-              color: i <= _step ? GaiaColors.green : GaiaColors.greenActive,
-            ),
-          ),
-        Semantics(
-          label: 'Step ${i + 1}: ${_steps[i]}',
-          selected: i == _step,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: i == _step ? GaiaColors.green : Colors.white,
-              borderRadius: BorderRadius.circular(100),
-              border: Border.all(
-                color: i <= _step ? GaiaColors.green : GaiaColors.greenActive,
-                width: 2,
-              ),
-            ),
-            child: Text(
-              '${i + 1}. ${_steps[i]}',
-              style: GaiaText.button.copyWith(
-                color: i == _step ? Colors.white : GaiaColors.greenDark,
-              ),
-            ),
-          ),
-        ),
-      ],
-    ],
-  );
-
   List<Widget> _photosStep() => [
-    if (!_editing) _label('Select maximum 5 photos'),
+    if (!_editing) FormLabel('Select maximum 5 photos'),
     if (_photos.length > 1)
       const Text(
         'Hold and drag to reorder, or tap Set cover.',
@@ -368,143 +349,33 @@ class ProductListingPageState extends State<ProductListingPage> {
   ];
 
   List<Widget> _detailsStep() => [
-    _label('Select category'),
+    FormLabel('Select category'),
     const SizedBox(height: 8),
-    InkWell(
-      onTap: () => setState(() {
-        _showCategories = !_showCategories;
-        if (_showCategories) {
-          _categories ??= _api.fetchCategories();
-        }
+    CategoryPicker(
+      selected: _category,
+      expanded: _showCategories,
+      categories: _categories,
+      onToggle: _toggleCategories,
+      onSelect: (category) => setState(() {
+        _category = category;
+        _showCategories = false;
       }),
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: GaiaColors.red),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                _category == null
-                    ? 'Select category'
-                    : [
-                        if (_category!.department.isNotEmpty)
-                          _category!.department,
-                        categoryLabel(_category!.name),
-                      ].join(' · '),
-                style: GaiaText.body,
-              ),
-            ),
-            Icon(
-              _showCategories
-                  ? Icons.keyboard_arrow_up
-                  : Icons.keyboard_arrow_down,
-              color: GaiaColors.green,
-            ),
-          ],
-        ),
-      ),
+      onRetry: () => setState(() => _categories = _api.fetchCategories()),
     ),
-    if (_showCategories) ...[
-      const SizedBox(height: 8),
-      FutureBuilder<List<ProductCategory>>(
-        future: _categories,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Column(
-              children: [
-                const Text('Categories could not be loaded.'),
-                TextButton(
-                  onPressed: () => setState(() {
-                    _categories = _api.fetchCategories();
-                  }),
-                  child: const Text('Try again'),
-                ),
-              ],
-            );
-          }
-          final values = snapshot.data ?? [];
-          if (values.isEmpty) {
-            return const Text('No categories are available.');
-          }
-          return Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (values.any((category) => category.fromCatalog))
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      'Showing categories found in the current catalog.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: GaiaColors.greenDark,
-                      ),
-                    ),
-                  ),
-                for (final department in ['Women', 'Men']) ...[
-                  _label(department),
-                  const SizedBox(height: 8),
-                  for (final category in values.where(
-                    (c) =>
-                        c.department.toLowerCase() == department.toLowerCase(),
-                  ))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: InkWell(
-                        onTap: () => setState(() {
-                          _category = category;
-                          _showCategories = false;
-                        }),
-                        child: Container(
-                          height: 44,
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: GaiaColors.greenLight,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            categoryLabel(category.name),
-                            style: GaiaText.body.copyWith(
-                              color: GaiaColors.green,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ],
-            ),
-          );
-        },
-      ),
-    ],
     const SizedBox(height: 24),
-    _label('Listing title'),
+    FormLabel('Listing title'),
     const SizedBox(height: 8),
     TextFormField(
       controller: _title,
       maxLength: 200,
-      decoration: _decoration('Listing title'),
+      textInputAction: TextInputAction.next,
+      decoration: listingInputDecoration('Listing title'),
       validator: (value) => value == null || value.trim().isEmpty
           ? 'Enter a listing title.'
           : null,
     ),
     const SizedBox(height: 24),
-    _label('Condition'),
+    FormLabel('Condition'),
     const SizedBox(height: 8),
     Wrap(
       spacing: 8,
@@ -528,13 +399,14 @@ class ProductListingPageState extends State<ProductListingPage> {
       ],
     ),
     const SizedBox(height: 24),
-    _label('Price'),
+    FormLabel('Price'),
     const SizedBox(height: 8),
     TextFormField(
       controller: _price,
       keyboardType: TextInputType.number,
-      inputFormatters: [_PriceFormatter()],
-      decoration: _decoration('Price'),
+      textInputAction: TextInputAction.done,
+      inputFormatters: [ThousandsFormatter()],
+      decoration: listingInputDecoration('Price'),
       validator: (value) {
         final price = int.tryParse((value ?? '').replaceAll('.', ''));
         return price == null || price < 1 || price > 2147483647
@@ -544,15 +416,8 @@ class ProductListingPageState extends State<ProductListingPage> {
     ),
   ];
 
-  String get _categoryText => _category == null
-      ? '—'
-      : [
-          if (_category!.department.isNotEmpty) _category!.department,
-          categoryLabel(_category!.name),
-        ].join(' · ');
-
   List<Widget> _reviewStep() => [
-    _label('Review your listing'),
+    FormLabel('Review your listing'),
     const SizedBox(height: 8),
     Container(
       padding: const EdgeInsets.all(16),
@@ -572,52 +437,23 @@ class ProductListingPageState extends State<ProductListingPage> {
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (_, i) => ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 72,
-                    child: FutureBuilder<Uint8List>(
-                      future: _photos[i].readAsBytes(),
-                      builder: (_, snapshot) => snapshot.hasData
-                          ? Image.memory(snapshot.data!, fit: BoxFit.cover)
-                          : const ColoredBox(color: GaiaColors.greenHover),
-                    ),
-                  ),
+                  child: SizedBox(width: 72, child: LocalPhoto(_photos[i])),
                 ),
               ),
             ),
           if (_photos.isNotEmpty) const SizedBox(height: 12),
-          _summaryRow('Title', _title.text.trim()),
-          _summaryRow('Category', _categoryText),
-          _summaryRow('Condition', conditionLabel(_condition)),
-          _summaryRow('Price', 'Rp${_price.text}'),
-          if (!_editing) _summaryRow('Photos', '${_photos.length} selected'),
+          ListingSummaryRow('Title', _title.text.trim()),
+          ListingSummaryRow('Category', categoryDisplayName(_category)),
+          ListingSummaryRow('Condition', conditionLabel(_condition)),
+          ListingSummaryRow('Price', 'Rp${_price.text}'),
+          if (!_editing)
+            ListingSummaryRow('Photos', '${_photos.length} selected'),
         ],
       ),
     ),
   ];
 
-  Widget _summaryRow(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 96,
-          child: Text(
-            label,
-            style: GaiaText.body.copyWith(color: GaiaColors.greenDark),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: GaiaText.body.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  /// Validates the current step before moving on.
+  // Cek isian langkah ini dulu sebelum pindah ke langkah berikutnya.
   void _next() {
     if (_steps[_step] == 'Details') {
       if (!_form.currentState!.validate()) return;
@@ -658,28 +494,20 @@ class ProductListingPageState extends State<ProductListingPage> {
     );
   }
 
-  Widget _label(String text) => Text(
-    text,
-    style: GaiaText.body.copyWith(
-      fontWeight: FontWeight.w600,
-      height: 2,
-      color: GaiaColors.green,
-    ),
-  );
+  void _toggleCategories() {
+    setState(() {
+      _showCategories = !_showCategories;
+      // Kategori baru diminta ke server saat kotak pertama kali dibuka.
+      if (_showCategories) _categories ??= _api.fetchCategories();
+    });
+  }
 
-  InputDecoration _decoration(String hint) => InputDecoration(
-    hintText: hint,
-    filled: true,
-    fillColor: GaiaColors.greenHover,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: GaiaColors.red, width: 2),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: GaiaColors.red, width: 2),
-    ),
+  Widget _photoTile(int index) => ListingPhotoTile(
+    photo: _photos[index],
+    isCover: index == 0,
+    busy: _busy,
+    onRemove: () => setState(() => _photos.removeAt(index)),
+    onSetCover: () => _movePhoto(_photos[index], 0),
   );
 
   void _movePhoto(XFile photo, int to) {
@@ -701,101 +529,15 @@ class ProductListingPageState extends State<ProductListingPage> {
         maxSimultaneousDrags: _busy ? 0 : 1,
         feedback: Material(
           color: Colors.transparent,
-          child: SizedBox(width: 160, height: 173, child: _photo(index)),
+          child: SizedBox(width: 160, height: 173, child: _photoTile(index)),
         ),
-        childWhenDragging: Opacity(opacity: .4, child: _photo(index)),
+        childWhenDragging: Opacity(opacity: .4, child: _photoTile(index)),
         child: AnimatedOpacity(
           opacity: candidates.isEmpty ? 1 : .6,
           duration: const Duration(milliseconds: 150),
-          child: _photo(index),
+          child: _photoTile(index),
         ),
       ),
-    );
-  }
-
-  Widget _photo(int index) => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(24),
-    ),
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: FutureBuilder<Uint8List>(
-            future: _photos[index].readAsBytes(),
-            builder: (_, snapshot) => snapshot.hasData
-                ? Image.memory(snapshot.data!, fit: BoxFit.cover)
-                : const ColoredBox(color: GaiaColors.greenHover),
-          ),
-        ),
-        Positioned(
-          right: 6,
-          top: 6,
-          child: Material(
-            color: GaiaColors.greenLight,
-            shape: const CircleBorder(),
-            child: IconButton(
-              tooltip: 'Remove photo',
-              icon: const Icon(Icons.delete_outline, size: 18),
-              onPressed: _busy
-                  ? null
-                  : () => setState(() => _photos.removeAt(index)),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 8,
-          bottom: 8,
-          child: InkWell(
-            onTap: index == 0 || _busy
-                ? null
-                : () => _movePhoto(_photos[index], 0),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(100),
-              ),
-              child: Text(
-                index == 0 ? 'Cover' : 'Set cover',
-                style: GaiaText.button.copyWith(color: GaiaColors.green),
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _PriceFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final formatted = digits.replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]}.',
-    );
-    final end = newValue.selection.end.clamp(0, newValue.text.length);
-    final before = newValue.text
-        .substring(0, end)
-        .replaceAll(RegExp(r'[^0-9]'), '')
-        .length;
-    var index = 0;
-    var seen = 0;
-    while (index < formatted.length && seen < before) {
-      if (formatted[index] != '.') seen++;
-      index++;
-    }
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: index),
     );
   }
 }

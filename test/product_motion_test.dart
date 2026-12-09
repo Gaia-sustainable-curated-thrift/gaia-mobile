@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gaia_mobile/design_system/gaia_design.dart';
 import 'package:gaia_mobile/models/product.dart';
 import 'package:gaia_mobile/pages/bag_actions.dart';
+import 'package:gaia_mobile/pages/product_home_page.dart';
 import 'package:gaia_mobile/pages/product_listing_page.dart';
 import 'package:gaia_mobile/pages/product_page.dart';
 import 'package:gaia_mobile/pages/shopping_bag_page.dart';
@@ -23,6 +24,17 @@ const _coat = Product(
   price: 100000,
   condition: 'good',
   categoryName: 'Tops',
+  sellerName: 'seller',
+  imageUrl: null,
+);
+
+const _tote = Product(
+  id: 8,
+  title: 'Tote',
+  description: '',
+  price: 90000,
+  condition: 'good',
+  categoryName: 'Bags',
   sellerName: 'seller',
   imageUrl: null,
 );
@@ -101,6 +113,31 @@ void main() {
     expect(find.text('Review your listing'), findsNothing);
   });
 
+  testWidgets('listing form stays usable when the keyboard is open', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ProductListingPage(api: _Api())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    final price = find.byType(TextFormField).last;
+    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(price);
+    await tester.pumpAndSettle();
+    // No overflow error, and the focused field sits above the keyboard.
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(price).bottom, lessThanOrEqualTo(800 - 300));
+  });
+
   testWidgets('swiping a bag item removes it at once and Undo restores it', (
     tester,
   ) async {
@@ -156,19 +193,19 @@ void main() {
   });
 
   testWidgets(
-    'add to bag confirms before the server answers and reverts on error',
+    'add to bag shows In bag at once and reverts when the server refuses',
     (tester) async {
       final session = UserSession();
       session.api.token = 'test';
       final reply = Completer<http.Response>();
-      var fail = false;
+      var refuse = false;
       final bag = BagService(
         session,
         products: _Api(),
         client: MockClient((request) async {
           if (request.method == 'POST') {
-            return fail
-                ? http.Response('{"detail":"Sudah ada di bag."}', 400)
+            return refuse
+                ? http.Response('{"detail":"Tidak bisa ditambahkan."}', 400)
                 : reply.future;
           }
           return http.Response('{"items": []}', 200);
@@ -179,36 +216,226 @@ void main() {
           bag: bag,
           child: MaterialApp(
             home: Scaffold(
-              body: Builder(
-                builder: (context) =>
-                    GaiaAddButton(onAdd: () => addProductToBag(context, _coat)),
+              body: Column(
+                children: [
+                  BagToggleButton(product: _coat),
+                  BagToggleButton(product: _tote),
+                ],
               ),
             ),
           ),
         ),
       );
-      await tester.tap(find.text('Add to bag'));
-      await tester.pump(const Duration(milliseconds: 300));
-      // The server has not replied yet, but the UI already shows success.
+
+      // Server belum menjawab, tapi tombol dan toast sudah berubah.
+      await tester.tap(find.text('Add to bag').first);
+      await tester.pumpAndSettle();
       expect(reply.isCompleted, isFalse);
-      expect(find.text('Added'), findsOneWidget);
+      expect(find.text('In bag'), findsOneWidget);
       expect(find.text('Added “Coat” to bag'), findsOneWidget);
       reply.complete(http.Response('{}', 200));
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pump(const Duration(seconds: 5));
-      expect(find.text('Add to bag'), findsOneWidget);
+      await tester.pumpAndSettle();
 
-      fail = true;
+      // Produk kedua ditolak server: tombolnya kembali dan toast sukses ditarik.
+      refuse = true;
       await tester.tap(find.text('Add to bag'));
-      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
       expect(find.text('Add to bag'), findsOneWidget);
-      expect(find.textContaining('Sudah ada di bag.'), findsOneWidget);
-      expect(find.text('Added “Coat” to bag'), findsNothing);
+      expect(find.textContaining('Tidak bisa ditambahkan.'), findsOneWidget);
+      expect(find.text('Added “Tote” to bag'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       bag.dispose();
       session.dispose();
     },
   );
+
+  testWidgets('adding the same product twice only reaches the server once', (
+    tester,
+  ) async {
+    final session = UserSession();
+    session.api.token = 'test';
+    var posts = 0;
+    final bag = BagService(
+      session,
+      products: _Api(),
+      client: MockClient((request) async {
+        if (request.method == 'POST') posts++;
+        return http.Response('{"items": []}', 200);
+      }),
+    );
+    late BuildContext pageContext;
+    await tester.pumpWidget(
+      BagScope(
+        bag: bag,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                pageContext = context;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(await addProductToBag(pageContext, _coat), isTrue);
+    expect(bag.contains(_coat.id), isTrue);
+    // Tekan lagi: tidak ada permintaan baru, hanya pemberitahuan.
+    expect(await addProductToBag(pageContext, _coat), isTrue);
+    await tester.pump();
+    expect(posts, 1);
+    expect(find.textContaining('sudah ada di bag'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    bag.dispose();
+    session.dispose();
+  });
+
+  testWidgets('pressing the button again takes the product out of the bag', (
+    tester,
+  ) async {
+    final session = UserSession();
+    session.api.token = 'test';
+    final calls = <String>[];
+    final bag = BagService(
+      session,
+      products: _Api(),
+      client: MockClient((request) async {
+        calls.add(request.method);
+        return http.Response(
+          '{"items": []}',
+          request.method == 'DELETE' ? 204 : 200,
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      BagScope(
+        bag: bag,
+        child: MaterialApp(
+          home: Scaffold(body: BagToggleButton(product: _coat)),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(BagToggleButton));
+    await tester.pumpAndSettle();
+    expect(find.text('In bag'), findsOneWidget);
+    expect(bag.contains(_coat.id), isTrue);
+
+    await tester.tap(find.byType(BagToggleButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to bag'), findsOneWidget);
+    expect(bag.contains(_coat.id), isFalse);
+    expect(find.text('Removed “Coat” from bag'), findsOneWidget);
+    expect(calls, containsAllInOrder(['POST', 'DELETE']));
+    await tester.pumpWidget(const SizedBox.shrink());
+    bag.dispose();
+    session.dispose();
+  });
+
+  testWidgets('search bar stays on screen while the page scrolls', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProductDetailPage(product: _coat, api: _Api()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final before = tester.getTopLeft(find.byType(TextField).first);
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(TextField).first), before);
+  });
+
+  testWidgets('home scrolls back to the top through its controller', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    // Lebar 800: font tes (Ahem) jauh lebih lebar dari font asli.
+    tester.view.physicalSize = const Size(800, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProductHomePage(
+            api: _Api(),
+            onWishlist: () {},
+            onBag: () {},
+            scrollController: controller,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(controller.offset, greaterThan(0));
+
+    // Jangan di-await: animasinya baru jalan kalau frame dipompa di bawah.
+    controller.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+    await tester.pumpAndSettle();
+    expect(controller.offset, 0);
+  });
+
+  testWidgets('Women/Men tabs slide the pill and report the choice', (
+    tester,
+  ) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => GaiaTabs(
+              labels: const ['Women', 'Men'],
+              selected: selected,
+              onChanged: (value) => setState(() => selected = value),
+            ),
+          ),
+        ),
+      ),
+    );
+    AnimatedAlign pill() =>
+        tester.widget<AnimatedAlign>(find.byType(AnimatedAlign));
+    expect(pill().alignment, const Alignment(-1, 0));
+
+    await tester.tap(find.text('Men'));
+    await tester.pump(const Duration(milliseconds: 130));
+    // Di tengah animasi kapsul belum sampai ujung.
+    final midway = tester.getTopLeft(find.byType(FractionallySizedBox)).dx;
+    await tester.pumpAndSettle();
+    final end = tester.getTopLeft(find.byType(FractionallySizedBox)).dx;
+    expect(pill().alignment, const Alignment(1, 0));
+    expect(selected, 1);
+    expect(midway, lessThan(end));
+  });
+
+  testWidgets('bag badge shows how many items are in the bag', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Row(children: const [GaiaBadge(count: 0), GaiaBadge(count: 3)]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('0'), findsOneWidget); // ada tapi diskalakan ke 0
+    final zero = tester.getSize(find.byType(GaiaBadge).first);
+    expect(zero.width, greaterThan(0)); // layout tetap, hanya tidak terlihat
+  });
 
   test(
     'product detail is served from cache when the network is down',

@@ -65,9 +65,6 @@ flutter:
     - assets/home/
     - assets/branding/gaia-emblem.png
   fonts:
-    - family: EBGaramond
-      fonts:
-        - asset: assets/fonts/EBGaramond.ttf
     - family: PlusJakartaSans
       fonts:
         - asset: assets/fonts/PlusJakartaSans.ttf

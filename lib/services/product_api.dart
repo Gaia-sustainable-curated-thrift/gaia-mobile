@@ -6,8 +6,14 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/product.dart';
+import '../models/product_category.dart';
+import '../repositories/product_repository.dart';
 
-class ProductApi {
+export '../models/product_category.dart';
+
+/// Implementasi [ProductRepository] lewat REST API Django. Katalog, detail
+/// produk, dan kategori disimpan di perangkat supaya tetap terbaca saat offline.
+class ProductApi implements ProductRepository {
   ProductApi({this.client});
 
   final http.Client? client;
@@ -19,6 +25,7 @@ class ProductApi {
   );
   static const _catalogKey = 'gaia_product_catalog_v1:$endpoint';
 
+  @override
   Future<List<ProductCategory>> fetchCategories() async {
     final base = Uri.parse(endpoint);
     final segments = base.pathSegments.where((s) => s.isNotEmpty).toList();
@@ -93,6 +100,7 @@ class ProductApi {
     }
   }
 
+  @override
   Future<Product> createListing({
     required String token,
     required int category,
@@ -139,7 +147,8 @@ class ProductApi {
     return product;
   }
 
-  /// The public catalog can show its last successful snapshot when offline.
+  /// Kalau jaringan gagal, katalog terakhir yang berhasil dimuat ditampilkan.
+  @override
   Future<({List<Product> products, bool offline})> fetchCatalog() async {
     final List<Product> products;
     try {
@@ -188,12 +197,14 @@ class ProductApi {
     }
   }
 
+  @override
   Future<List<Product>> fetchProducts() => _fetchList(Uri.parse(endpoint));
 
-  /// Asks the server to search and filter (`?search=`, `?department=`,
-  /// `?condition=`, `?min_price=`, `?max_price=`, `?ordering=`) so the phone
-  /// downloads only matching products. Older servers ignore unknown
-  /// parameters and return everything; callers still re-check locally.
+  /// Minta server yang mencari dan menyaring (`?search=`, `?department=`,
+  /// `?condition=`, `?min_price=`, `?max_price=`, `?ordering=`), jadi HP hanya
+  /// mengunduh yang cocok. Server lama mengabaikan parameter itu dan mengirim
+  /// semuanya, makanya pemanggil tetap mengecek ulang.
+  @override
   Future<List<Product>> searchProducts({
     String query = '',
     Set<String> departments = const {},
@@ -204,7 +215,7 @@ class ProductApi {
   }) {
     final params = <String, String>{
       if (query.trim().isNotEmpty) 'search': query.trim(),
-      // The server takes one department; both selected means "no filter".
+      // Server hanya menerima satu department; kalau dua-duanya dipilih, tidak difilter.
       if (departments.length == 1) 'department': departments.first,
       if (conditions.isNotEmpty) 'condition': conditions.join(','),
       if (minPrice != null) 'min_price': '$minPrice',
@@ -214,10 +225,10 @@ class ProductApi {
     return _fetchList(Uri.parse(endpoint).replace(queryParameters: params));
   }
 
-  /// The newest listings only. The server sorts and sends one small page, so
-  /// the home screen and "Also see" no longer download the whole catalog.
-  /// An older server ignores the parameters and returns everything; callers
-  /// sort and trim locally as well.
+  /// Hanya produk terbaru: server mengurutkan dan mengirim satu halaman kecil,
+  /// jadi home dan "Also see" tidak mengunduh seluruh katalog. Server lama
+  /// mengirim semuanya, makanya pemanggil juga mengurutkan dan memotong sendiri.
+  @override
   Future<List<Product>> fetchNewest({int limit = 4}) => _fetchList(
     Uri.parse(endpoint).replace(
       queryParameters: {'ordering': '-created_at', 'page_size': '$limit'},
@@ -240,7 +251,7 @@ class ProductApi {
 
     var decoded = jsonDecode(utf8.decode(response.bodyBytes));
     final rows = <dynamic>[];
-    // DRF pagination: keep following `next` (bounded) so no page is dropped.
+    // Kalau server memakai pagination DRF, ikuti terus link `next` (maksimal 20 halaman).
     for (var page = 0; page < 20; page++) {
       if (decoded is List) {
         rows.addAll(decoded);
@@ -259,8 +270,9 @@ class ProductApi {
         .toList();
   }
 
-  /// Detail pages fall back to the last saved copy when the network fails,
-  /// so a product opened once stays readable offline.
+  /// Kalau jaringan gagal, detail yang pernah dibuka ditampilkan dari
+  /// salinan yang tersimpan.
+  @override
   Future<Product> fetchProduct(int id) async {
     final http.Response response;
     try {
@@ -322,6 +334,7 @@ class ProductApi {
     return base.replace(path: '$path$id/');
   }
 
+  @override
   Future<void> updateListing({
     required int id,
     required String token,
@@ -336,6 +349,7 @@ class ProductApi {
     'price': price,
   });
 
+  @override
   Future<void> deleteListing(int id, String token) =>
       _writeListing('DELETE', id, token, 204);
 
@@ -379,24 +393,4 @@ class _CatalogServerUnavailable implements Exception {
 
   @override
   String toString() => 'Katalog belum tersedia ($status).';
-}
-
-class ProductCategory {
-  const ProductCategory({
-    required this.id,
-    required this.name,
-    required this.department,
-    this.fromCatalog = false,
-  });
-  final int id;
-  final String name;
-  final String department;
-  final bool fromCatalog;
-
-  factory ProductCategory.fromJson(Map<String, dynamic> json) =>
-      ProductCategory(
-        id: json['id'] as int,
-        name: json['name'] as String,
-        department: json['department'] as String,
-      );
 }

@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../design_system/gaia_design.dart';
+
 /// Warna dan tipografi yang dipakai bersama dengan website GAIA.
 abstract final class GaiaTheme {
+  // Satu palet untuk seluruh app: nama-nama ini alias dari warna design system
+  // bersama, jadi Product, Chat, dan Review selalu sama.
   static const canvas = Color(0xFFFBF9F2);
-  static const olive = Color(0xFF6B6F2D);
-  static const oliveDark = Color(0xFF505322);
-  static const wine = Color(0xFF740F35);
-  static const ink = Color(0xFF252710);
+  static const olive = GaiaColors.green;
+  static const oliveDark = GaiaColors.greenDark;
+  static const wine = GaiaColors.red;
+  static const ink = GaiaColors.dark;
   static const muted = Color(0xFF70706E);
   static const line = Color(0xFFDED9CC);
-  static const soft = Color(0xFFF0F1EA);
+  static const soft = GaiaColors.greenLight;
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(

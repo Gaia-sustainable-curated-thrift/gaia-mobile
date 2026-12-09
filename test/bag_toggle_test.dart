@@ -78,7 +78,7 @@ void main() {
     );
     openShoppingBag(pageContext);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.remove));
+    await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(find.text('Removed “Coat” from bag'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
