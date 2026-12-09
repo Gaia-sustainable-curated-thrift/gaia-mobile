@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:gaia_mobile/services/user_api.dart';
+import 'package:gaia_mobile/features/user/data/user_api.dart';
 import 'package:http/http.dart' as http;
 
 Future<void> main(List<String> args) async {
