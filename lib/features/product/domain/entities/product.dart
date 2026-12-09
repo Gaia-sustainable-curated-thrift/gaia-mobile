@@ -14,6 +14,7 @@ class Product {
     this.createdAt,
     this.department,
     this.sellerAverageRating,
+    this.sellerId,
     this.sellerReviewCount,
     this.wishlistCount,
     this.categoryId,
@@ -29,6 +30,7 @@ class Product {
   final String condition;
   final String categoryName;
   final String sellerName;
+  final int? sellerId;
   final String? imageUrl;
   final DateTime? createdAt;
   final String? department;

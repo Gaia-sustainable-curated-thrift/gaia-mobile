@@ -52,10 +52,24 @@ class TransactionApi implements TransactionRepository {
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final detail = body is Map ? body['detail'] ?? body['error'] : null;
+      final fieldErrors = <String, String>{};
+      if (body is Map) {
+        for (final group in ['address_errors', 'payment_errors']) {
+          final fields = body[group];
+          if (fields is! Map) continue;
+          for (final entry in fields.entries) {
+            final errors = entry.value;
+            if (errors is List && errors.isNotEmpty) {
+              fieldErrors['${entry.key}'] = errors.join(' ');
+            }
+          }
+        }
+      }
       throw TransactionApiException(
         detail?.toString() ??
             'Permintaan transaksi gagal (${response.statusCode}).',
         refreshBag: response.statusCode == 409,
+        fieldErrors: fieldErrors,
       );
     }
     return body;
@@ -88,7 +102,19 @@ class TransactionApi implements TransactionRepository {
 
   @override
   Future<Transaction> fetchTransaction(String token, int id) async {
-    final result = await _request(token, '$id/');
+    return _order(await _request(token, '$id/'));
+  }
+
+  @override
+  Future<Transaction> actOnOrder(
+    String token,
+    int id,
+    BuyerOrderAction action,
+  ) async {
+    return _order(await _request(token, '$id/${action.name}/', data: {}));
+  }
+
+  Transaction _order(dynamic result) {
     if (result is! Map<String, dynamic>) {
       throw const TransactionApiException(
         'Format detail pesanan tidak sesuai.',
@@ -120,9 +146,14 @@ class TransactionApi implements TransactionRepository {
 }
 
 class TransactionApiException implements Exception {
-  const TransactionApiException(this.message, {this.refreshBag = false});
+  const TransactionApiException(
+    this.message, {
+    this.refreshBag = false,
+    this.fieldErrors = const {},
+  });
   final String message;
   final bool refreshBag;
+  final Map<String, String> fieldErrors;
   @override
   String toString() => message;
 }

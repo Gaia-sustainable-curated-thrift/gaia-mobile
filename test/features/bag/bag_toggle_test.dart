@@ -5,10 +5,13 @@ import 'package:gaia_mobile/features/bag/presentation/pages/shopping_bag_page.da
 import 'package:gaia_mobile/features/bag/presentation/widgets/bag_actions.dart';
 import 'package:gaia_mobile/features/product/data/product_api.dart';
 import 'package:gaia_mobile/features/product/domain/entities/product.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_page.dart';
 import 'package:gaia_mobile/features/user/data/user_session.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/routed_app.dart';
 
 class _Products extends ProductApi {
   @override
@@ -27,6 +30,45 @@ class _Products extends ProductApi {
 }
 
 void main() {
+  testWidgets('tapping a bag item opens its product detail', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final session = UserSession();
+    final products = _Products();
+    final bag = BagService(session, products: products);
+    final product = (await products.fetchProducts()).single;
+    await bag.add(product);
+    await tester.pumpWidget(
+      UserScope(
+        session: session,
+        child: BagScope(
+          bag: bag,
+          child: routedApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => openShoppingBag(context),
+                  child: const Text('Open bag'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open bag'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(product.title));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShoppingBagPage), findsNothing);
+    expect(
+      tester.widget<ProductDetailPage>(find.byType(ProductDetailPage)).product,
+      product,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    bag.dispose();
+    session.dispose();
+  });
+
   testWidgets('bag control toggles the current sheet', (tester) async {
     late BuildContext pageContext;
     await tester.pumpWidget(

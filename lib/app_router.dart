@@ -15,6 +15,7 @@ import 'features/product/presentation/pages/product_search_page.dart';
 import 'features/review/domain/entities/review.dart';
 import 'features/review/domain/repositories/review_repository.dart';
 import 'features/review/presentation/pages/review_form.dart';
+import 'features/review/presentation/pages/review_page.dart';
 import 'features/transaction/presentation/pages/transaction_detail_page.dart';
 import 'features/user/presentation/pages/account_forms.dart';
 
@@ -159,6 +160,23 @@ GoRouter buildGaiaRouter({
           state: state,
           child: TransactionDetailPage(
             id: int.parse(state.pathParameters['id']!),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/seller/:id/reviews',
+        redirect: (_, state) =>
+            (int.tryParse(state.pathParameters['id'] ?? '') ?? 0) < 1
+            ? GaiaRoutes.home
+            : null,
+        pageBuilder: (context, state) => gaiaTransitionPage(
+          state: state,
+          child: Scaffold(
+            appBar: AppBar(title: const Text('Review seller')),
+            body: ReviewPage(
+              sellerId: int.parse(state.pathParameters['id']!),
+              sellerName: state.extra is String ? state.extra as String : null,
+            ),
           ),
         ),
       ),

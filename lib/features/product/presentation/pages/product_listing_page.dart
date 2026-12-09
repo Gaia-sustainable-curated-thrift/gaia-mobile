@@ -156,6 +156,10 @@ class ProductListingPageState extends State<ProductListingPage> {
   /// Tombol terakhir: "List item" (buat baru) atau "Save changes" (edit).
   Future<void> _submit() async {
     if (_busy) return;
+    if (!_editing && _photos.isEmpty) {
+      _snack('Add at least one photo to list your item.');
+      return;
+    }
     if (!_form.currentState!.validate()) return;
     if (_category == null) {
       _snack('Select a category.');
@@ -337,6 +341,11 @@ class ProductListingPageState extends State<ProductListingPage> {
   List<String> get _steps => [if (!_editing) 'Photos', 'Details', 'Review'];
 
   List<Widget> _photosStep() => [
+    if (!_editing && _photos.isEmpty)
+      const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: Text('Add at least one photo to continue.'),
+      ),
     if (!_editing) FormLabel('Select maximum 5 photos'),
     if (_photos.length > 1)
       const Text(
@@ -483,10 +492,10 @@ class ProductListingPageState extends State<ProductListingPage> {
     ),
   ];
 
-  // Cek isian langkah ini dulu sebelum pindah ke langkah berikutnya. Hanya
-  // langkah Details yang punya isian wajib (judul, harga, kategori); langkah
-  // Photos boleh dilewati.
+  bool get _needsPhoto => _steps[_step] == 'Photos' && _photos.isEmpty;
+
   void _next() {
+    if (_needsPhoto) return;
     if (_steps[_step] == 'Details') {
       if (!_form.currentState!.validate()) return;
       if (_category == null) {
@@ -514,7 +523,7 @@ class ProductListingPageState extends State<ProductListingPage> {
                     ? 'Saving...'
                     : (_editing ? 'Save changes' : 'List item'))
               : 'Next',
-          onPressed: _busy ? null : (last ? _submit : _next),
+          onPressed: _busy || _needsPhoto ? null : (last ? _submit : _next),
         ),
         if (_step > 0)
           TextButton(

@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
 import '../../../../core/routing/gaia_routes.dart';
+
 import 'package:go_router/go_router.dart';
 
 import '../../domain/entities/chat.dart';
@@ -200,12 +202,22 @@ class _ChatPageState extends State<ChatPage> {
             spacing: 8,
             children: [
               ChoiceChip(
-                label: const Text('Semua'),
+                label: Text(
+                  'Semua',
+                  style: TextStyle(
+                    color: _unreadOnly ? GaiaTheme.oliveDark : Colors.white,
+                  ),
+                ),
                 selected: !_unreadOnly,
                 onSelected: (_) => _setFilter(false),
               ),
               ChoiceChip(
-                label: const Text('Belum dibaca'),
+                label: Text(
+                  'Belum dibaca',
+                  style: TextStyle(
+                    color: _unreadOnly ? Colors.white : GaiaTheme.oliveDark,
+                  ),
+                ),
                 selected: _unreadOnly,
                 onSelected: (_) => _setFilter(true),
               ),

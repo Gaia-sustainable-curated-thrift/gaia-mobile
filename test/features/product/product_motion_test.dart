@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gaia_mobile/core/design_system/gaia_design.dart';
 import 'package:gaia_mobile/features/bag/presentation/state/bag_service.dart';
@@ -16,6 +17,21 @@ import 'package:gaia_mobile/features/user/data/user_session.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _selectPhoto(WidgetTester tester) async {
+  const channel = MethodChannel('plugins.flutter.io/image_picker');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+    channel,
+    (_) async => ['assets/branding/gaia-emblem.png'],
+  );
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  await tester.runAsync(() async {
+    await tester.tap(find.byIcon(Icons.add));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  });
+  await tester.pumpAndSettle();
+}
 
 const _coat = Product(
   id: 7,
@@ -122,6 +138,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('1. Photos'), findsOneWidget);
+    expect(
+      tester
+          .widget<GaiaButton>(find.widgetWithText(GaiaButton, 'Next'))
+          .onPressed,
+      isNull,
+    );
+    await _selectPhoto(tester);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     // Details step: empty title blocks the next step.
@@ -153,7 +176,6 @@ void main() {
   ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
@@ -161,7 +183,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _selectPhoto(tester);
     await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pumpAndSettle();
     final price = find.byType(TextFormField).last;
     await tester.drag(find.byType(ListView).first, const Offset(0, -400));

@@ -4,5 +4,6 @@ import '../entities/transaction.dart';
 abstract class TransactionRepository {
   Future<List<Transaction>> fetchTransactions(String token);
   Future<Transaction> fetchTransaction(String token, int id);
+  Future<Transaction> actOnOrder(String token, int id, BuyerOrderAction action);
   void close();
 }

@@ -26,6 +26,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
   final _reviewApi = ReviewApi();
   Future<Transaction>? _detail;
   String? _token;
+  bool _acting = false;
 
   @override
   void didChangeDependencies() {
@@ -66,6 +67,42 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Review berhasil disimpan.')),
       );
+    }
+  }
+
+  Future<void> _act(Transaction order, BuyerOrderAction action) async {
+    final token = _token;
+    if (token == null || _acting) return;
+    final cancelling = action == BuyerOrderAction.cancel;
+    final confirmed = await showGaiaConfirmation(
+      context,
+      title: cancelling ? 'Batalkan pesanan?' : 'Barang sudah diterima?',
+      message: cancelling
+          ? 'Pesanan akan dibatalkan. Kalau sudah transfer, hubungi Gaia Care dulu.'
+          : 'Konfirmasi setelah barang sampai dan kondisinya sudah kamu periksa.',
+      confirmLabel: cancelling ? 'Batalkan pesanan' : 'Barang diterima',
+      cancelLabel: 'Kembali',
+    );
+    if (!mounted || !confirmed || token != _token || _acting) return;
+    setState(() => _acting = true);
+    try {
+      final updated = await _api.actOnOrder(token, order.id, action);
+      if (!mounted || token != _token) return;
+      setState(() => _detail = Future.value(updated));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            cancelling ? 'Pesanan dibatalkan.' : 'Pesanan selesai.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted || token != _token) return;
+      setState(_load);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$error')));
+    } finally {
+      if (mounted) setState(() => _acting = false);
     }
   }
 
@@ -154,6 +191,20 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
         Text('Resi  ${order.trackingNumber}'),
       if (order.statusNote.isNotEmpty) Text(order.statusNote),
       const SizedBox(height: 20),
+      if (order.canCancel)
+        GaiaButton(
+          label: 'Batalkan pesanan',
+          onPressed: _acting
+              ? null
+              : () => _act(order, BuyerOrderAction.cancel),
+        ),
+      if (order.canComplete)
+        GaiaButton(
+          label: 'Konfirmasi barang diterima',
+          onPressed: _acting
+              ? null
+              : () => _act(order, BuyerOrderAction.complete),
+        ),
       Wrap(
         spacing: 8,
         runSpacing: 8,

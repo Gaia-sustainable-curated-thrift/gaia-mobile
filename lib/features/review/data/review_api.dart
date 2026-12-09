@@ -33,8 +33,14 @@ class ReviewApi implements ReviewRepository {
     bool mine = false,
     int page = 1,
     String? token,
+    int? sellerId,
   }) async => ReviewMapper.reviews(
-    await _request('GET', mine ? 'mine/' : '', token: token, page: page),
+    await _request(
+      'GET',
+      sellerId != null ? 'seller/$sellerId/' : (mine ? 'mine/' : ''),
+      token: token,
+      page: page,
+    ),
   );
 
   @override
