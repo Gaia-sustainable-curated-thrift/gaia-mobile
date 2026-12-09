@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../design_system/gaia_design.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/bag_service.dart';
+import '../services/transaction_api.dart';
 import '../services/user_session.dart';
 import 'user/account_forms.dart';
 
@@ -16,7 +20,6 @@ class ShoppingBagPage extends StatefulWidget {
 
 class _ShoppingBagPageState extends State<ShoppingBagPage> {
   Future<List<Product>>? _items;
-  // Local copy of the loaded bag so removals show instantly (optimistic UI).
   List<Product>? _local;
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -31,6 +34,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
     _local = null;
     final future = bag.refresh();
     _items = future;
+
     future.then<void>((list) {
       if (mounted && identical(_items, future)) {
         setState(() => _local = List.of(list));
@@ -43,25 +47,29 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
     if (bag != null) setState(() => _load(bag));
   }
 
-  /// Removes the item from the screen first, then confirms with the server.
-  /// A failed request puts the item back; Undo adds it again.
   Future<void> _remove(Product product) async {
     final bag = BagScope.maybeOf(context);
     final current = _local;
+
     if (bag == null || current == null) return;
+
     final index = current.indexWhere((p) => p.id == product.id);
     if (index < 0) return;
+
     setState(() => _local = List.of(current)..removeAt(index));
+
     showGaiaBagToast(
       context,
       'Removed “${product.title}” from bag',
       actionLabel: 'Undo',
       onAction: () => _undo(product, index),
     );
+
     try {
       await bag.remove(product);
     } catch (error) {
       if (!mounted) return;
+
       setState(() {
         final list = List.of(_local ?? <Product>[]);
         if (!list.any((p) => p.id == product.id)) {
@@ -69,6 +77,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
         }
         _local = list;
       });
+
       _messengerKey.currentState?.showSnackBar(
         SnackBar(content: Text('$error')),
       );
@@ -78,6 +87,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
   Future<void> _undo(Product product, int index) async {
     final bag = BagScope.maybeOf(context);
     if (bag == null) return;
+
     setState(() {
       final list = List.of(_local ?? <Product>[]);
       if (!list.any((p) => p.id == product.id)) {
@@ -85,15 +95,18 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
       }
       _local = list;
     });
+
     try {
       await bag.add(product);
     } catch (error) {
       if (!mounted) return;
+
       setState(
         () =>
             _local = List.of(_local ?? <Product>[])
               ..removeWhere((p) => p.id == product.id),
       );
+
       _messengerKey.currentState?.showSnackBar(
         SnackBar(content: Text('$error')),
       );
@@ -101,26 +114,334 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
   }
 
   Future<void> _checkout() async {
+    final pageMessenger = _messengerKey.currentState;
     final session = UserScope.maybeOf(context);
-    if (session?.user == null) {
+
+    if (session == null) return;
+
+    if (session.user == null) {
       await Navigator.push(
         context,
         MaterialPageRoute<void>(
           builder: (_) => const LoginPage(returnToPrevious: true),
         ),
       );
+
       if (!mounted) return;
+
       _reload();
-      if (session?.user == null) return;
+
+      if (session.user == null) return;
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Checkout mobile belum terhubung. Keranjangmu tetap tersimpan.',
+
+    final currentSession = UserScope.maybeOf(context);
+    final token = currentSession?.api.token;
+
+    if (currentSession?.user == null || token == null || token.isEmpty) {
+      if (!mounted) return;
+
+      pageMessenger?.showSnackBar(
+        const SnackBar(content: Text('Silakan login kembali.')),
+      );
+      return;
+    }
+
+    final formKey = GlobalKey<FormState>();
+    final recipientController = TextEditingController();
+    final phoneController = TextEditingController();
+    final addressController = TextEditingController();
+    final cityController = TextEditingController();
+    final postalCodeController = TextEditingController();
+    final countryController = TextEditingController(text: 'Indonesia');
+
+    String paymentMethod = 'bank_transfer';
+
+    try {
+      final values = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Alamat Pengiriman'),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: recipientController,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama penerima',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Nama penerima wajib diisi'
+                          : null,
+                    ),
+                    TextFormField(
+                      controller: phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(labelText: 'Nomor HP'),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Nomor HP wajib diisi'
+                          : null,
+                    ),
+                    TextFormField(
+                      controller: addressController,
+                      decoration: const InputDecoration(
+                        labelText: 'Alamat lengkap',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Alamat wajib diisi'
+                          : null,
+                    ),
+                    TextFormField(
+                      controller: cityController,
+                      decoration: const InputDecoration(labelText: 'Kota'),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Kota wajib diisi'
+                          : null,
+                    ),
+                    TextFormField(
+                      controller: postalCodeController,
+                      decoration: const InputDecoration(labelText: 'Kode pos'),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Kode pos wajib diisi'
+                          : null,
+                    ),
+                    TextFormField(
+                      controller: countryController,
+                      decoration: const InputDecoration(labelText: 'Negara'),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Negara wajib diisi'
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      initialValue: paymentMethod,
+                      decoration: const InputDecoration(
+                        labelText: 'Metode pembayaran',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'bank_transfer',
+                          child: Text('Bank Transfer'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'e_wallet',
+                          child: Text('E-Wallet'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'cod',
+                          child: Text('Cash on Delivery (COD)'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() {
+                            paymentMethod = value;
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  if (!formKey.currentState!.validate()) return;
+
+                  Navigator.pop(dialogContext, {
+                    'recipient': recipientController.text.trim(),
+                    'phone': phoneController.text.trim(),
+                    'address': addressController.text.trim(),
+                    'city': cityController.text.trim(),
+                    'postal_code': postalCodeController.text.trim(),
+                    'country': countryController.text.trim(),
+                    'payment_method': paymentMethod,
+                  });
+                },
+                child: const Text('Lanjutkan Checkout'),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+
+      if (!mounted || values == null) return;
+
+      final checkoutItems = List<Product>.of(
+        _local ?? await (_items ?? Future.value(<Product>[])),
+      );
+
+      if (!mounted) return;
+
+      if (checkoutItems.isEmpty) {
+        pageMessenger?.showSnackBar(
+          const SnackBar(content: Text('Keranjang masih kosong.')),
+        );
+        return;
+      }
+
+      final checkoutTotal = checkoutItems.fold<int>(
+        0,
+        (sum, product) => sum + product.price,
+      );
+
+      final paymentLabel = switch (values['payment_method']) {
+        'bank_transfer' => 'Bank Transfer',
+        'e_wallet' => 'E-Wallet',
+        'cod' => 'Cash on Delivery (COD)',
+        _ => values['payment_method'] ?? '-',
+      };
+
+      if (!mounted) return;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Konfirmasi Pesanan'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Periksa kembali semua barang sebelum membuat pesanan:',
+                ),
+                const SizedBox(height: 12),
+                ...checkoutItems.map(
+                  (product) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: Text(product.title)),
+                        const SizedBox(width: 12),
+                        Text(_rupiah(product.price)),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Total pembayaran'),
+                    Text(
+                      _rupiah(checkoutTotal),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text('Metode pembayaran: $paymentLabel'),
+                const SizedBox(height: 8),
+                Text('Penerima: ${values['recipient']}'),
+                Text('Alamat: ${values['address']}, ${values['city']}'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Kembali'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Konfirmasi Pesanan'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || confirmed != true) return;
+
+      final checkoutRequest =
+          http.Request(
+              'POST',
+              Uri.parse(TransactionApi.endpoint).resolve('checkout/'),
+            )
+            ..followRedirects = false
+            ..headers.addAll({
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Token ${token.trim()}',
+            })
+            ..body = jsonEncode(values);
+
+      final client = http.Client();
+
+      try {
+        final streamedResponse = await client
+            .send(checkoutRequest)
+            .timeout(const Duration(seconds: 20));
+
+        final response = await http.Response.fromStream(streamedResponse);
+
+        if (!mounted) return;
+
+        Map<String, dynamic> result = {};
+
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) {
+            result = decoded;
+          }
+        } catch (_) {
+          // Respons bukan JSON.
+        }
+
+        debugPrint('CHECKOUT STATUS: ${response.statusCode}');
+        debugPrint('CHECKOUT BODY: ${response.body}');
+
+        if (response.statusCode == 201) {
+          _reload();
+
+          pageMessenger?.showSnackBar(
+            const SnackBar(
+              content: Text('Checkout berhasil! Pesananmu sudah dibuat.'),
+            ),
+          );
+        } else {
+          final message =
+              result['detail'] ??
+              result['error'] ??
+              result['message'] ??
+              'Checkout gagal (${response.statusCode}).';
+
+          pageMessenger?.showSnackBar(
+            SnackBar(content: Text(message.toString())),
+          );
+        }
+      } finally {
+        client.close();
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      pageMessenger?.showSnackBar(
+        SnackBar(content: Text('Gagal melakukan checkout: $error')),
+      );
+    } finally {
+      recipientController.dispose();
+      phoneController.dispose();
+      addressController.dispose();
+      cityController.dispose();
+      postalCodeController.dispose();
+      countryController.dispose();
+    }
   }
 
   String _rupiah(int value) =>
@@ -147,6 +468,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                   final items = _local ?? snapshot.data ?? <Product>[];
                   final warning = BagScope.maybeOf(context)?.mergeWarning;
                   final total = items.fold<int>(0, (sum, p) => sum + p.price);
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -192,6 +514,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                                 child: CircularProgressIndicator(),
                               );
                             }
+
                             if (snapshot.hasError) {
                               return Center(
                                 child: Column(
@@ -209,6 +532,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                                 ),
                               );
                             }
+
                             if (items.isEmpty) {
                               return Center(
                                 child: Text(
@@ -219,6 +543,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                                 ),
                               );
                             }
+
                             return ListView.separated(
                               padding: EdgeInsets.zero,
                               itemCount:
@@ -234,8 +559,10 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                                     ),
                                   );
                                 }
+
                                 final item =
                                     items[index - (warning == null ? 0 : 1)];
+
                                 return Dismissible(
                                   key: ValueKey('bag-item-${item.id}'),
                                   direction: DismissDirection.endToStart,
