@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaia_mobile/models/product.dart';
-import 'package:gaia_mobile/pages/product_catalog_view.dart';
-import 'package:gaia_mobile/services/product_catalog_controller.dart';
+import 'package:gaia_mobile/features/product/domain/entities/product.dart';
+import 'package:gaia_mobile/features/product/presentation/state/product_catalog_controller.dart';
+import 'package:gaia_mobile/features/product/presentation/widgets/product_catalog_view.dart';
 
 const _coat = Product(
   id: 1,

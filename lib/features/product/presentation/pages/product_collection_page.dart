@@ -1,23 +1,27 @@
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 
-import '../design_system/gaia_design.dart';
-import '../design_system/gaia_format.dart';
-import '../design_system/gaia_motion.dart';
-import '../design_system/gaia_price_condition_filter.dart';
-import '../models/product_labels.dart';
-import '../repositories/product_repository.dart';
-import '../services/product_api.dart';
-import '../services/product_catalog_controller.dart';
-import 'product_catalog_view.dart';
+import '../../domain/usecases/catalog_usecases.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../../../core/design_system/gaia_format.dart';
+import '../../../bag/presentation/widgets/bag_actions.dart';
+import '../../data/product_api.dart';
+import '../../domain/entities/product.dart';
+import '../../domain/repositories/product_repository.dart';
+import '../product_labels.dart';
+import '../state/product_catalog_controller.dart';
+import '../widgets/gaia_price_condition_filter.dart';
+import '../widgets/no_results.dart';
+import '../widgets/product_catalog_view.dart';
 import 'product_page.dart';
-import 'product_search_page.dart';
-import 'bag_actions.dart';
 
+/// Daftar produk satu departemen (atau semua produk untuk "Picked For You")
+/// dengan tab kategori dan filter harga/kondisi.
 class ProductCollectionPage extends StatefulWidget {
   const ProductCollectionPage({
     super.key,
     required this.title,
-    required this.onWishlist,
     required this.onBag,
     this.department,
     this.initialCategory,
@@ -27,7 +31,6 @@ class ProductCollectionPage extends StatefulWidget {
   final String title;
   final String? department;
   final String? initialCategory;
-  final VoidCallback onWishlist;
   final VoidCallback onBag;
   final ProductRepository? api;
 
@@ -39,7 +42,7 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
   static const categories = ['Tops', 'Bottoms', 'Bags', 'Shoes'];
   late final ProductRepository _api = widget.api ?? ProductApi();
   late final ProductCatalogController _catalog = ProductCatalogController(
-    _api.fetchCatalog,
+    GetCatalog(_api).call,
   );
   late int _selected;
   GaiaPriceConditionValue _filters = const GaiaPriceConditionValue();
@@ -62,72 +65,63 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
     super.dispose();
   }
 
+  /// Membuka halaman hasil pencarian. Dari sana, tombol wishlist dan bag
+  /// menutup pencarian dulu, lalu menjalankan aksinya di halaman ini.
   Future<void> _openSearch(String query) async {
     if (query.trim().isEmpty) return;
     FocusScope.of(context).unfocus();
-    await Navigator.push(
-      context,
-      gaiaPageRoute<void>(
-        (routeContext) => ProductSearchPage(
-          api: widget.api,
-          initialQuery: query.trim(),
-          onWishlist: () {
-            Navigator.pop(routeContext);
-            widget.onWishlist();
-          },
-          onBag: () {
-            Navigator.pop(routeContext);
-            widget.onBag();
-          },
-        ),
+    final navigator = Navigator.of(context);
+    await context.push<void>(
+      GaiaRoutes.search,
+      extra: (
+        query: query.trim(),
+        api: widget.api,
+        onBag: () {
+          navigator.pop();
+          widget.onBag();
+        },
       ),
     );
+    // Kolom cari dikosongkan setelah kembali, supaya tidak menyisakan kata lama.
     if (mounted) _searchController.clear();
   }
 
-  /// Daftar produk untuk tab yang dipilih: disusun, disaring, lalu ditampilkan.
+  /// Produk yang tampil: milik departemen halaman ini, kategori tab yang dipilih,
+  /// dan lolos filter harga/kondisi. Halaman "Picked For You" (tanpa departemen)
+  /// menampilkan semua produk.
+  List<Product> _visibleProducts(List<Product> all) {
+    final department = widget.department?.toLowerCase();
+    final category = categories[_selected].toLowerCase();
+    return all
+        .where(
+          (p) =>
+              (department == null ||
+                  (p.department?.toLowerCase() == department &&
+                      p.categoryName.toLowerCase() == category)) &&
+              _filters.allows(p),
+        )
+        .toList();
+  }
+
+  /// Isi daftar untuk tab yang dipilih: peringatan offline, atau grid produk.
   Widget _collectionBody(
     BuildContext context,
     ProductCatalogController catalog,
   ) {
-    final all = [...catalog.products];
-    all.sort((a, b) {
-      final time = (b.createdAt ?? DateTime(1970)).compareTo(
-        a.createdAt ?? DateTime(1970),
-      );
-      return time != 0 ? time : b.id.compareTo(a.id);
-    });
-    if (widget.department != null &&
+    final all = catalog.products;
+    // Server lama belum mengirim department, jadi Women/Men tidak bisa dipisah
+    // dengan benar. Lebih jujur menampilkan pesan daripada salah mengelompokkan.
+    final departmentUnknown =
+        widget.department != null &&
         all.isNotEmpty &&
-        all.every((p) => p.department == null || p.department!.isEmpty)) {
+        all.every((p) => p.department == null || p.department!.isEmpty);
+    if (departmentUnknown) {
       return const Text(
         'Kategori Women dan Men belum tersedia dari server. Produk tidak dapat dipisahkan dengan akurat.',
       );
     }
-    final collection = widget.department == null
-        ? all
-        : all
-              .where(
-                (p) =>
-                    p.department?.toLowerCase() ==
-                        widget.department!.toLowerCase() &&
-                    p.categoryName.toLowerCase() ==
-                        categories[_selected].toLowerCase(),
-              )
-              .toList();
-    final products = collection
-        .where(
-          (product) =>
-              (_filters.minimum == null ||
-                  product.price >= _filters.minimum!) &&
-              (_filters.maximum == null ||
-                  product.price <= _filters.maximum!) &&
-              (_filters.conditions.isEmpty ||
-                  _filters.conditions.contains(
-                    product.condition.toLowerCase(),
-                  )),
-        )
-        .toList();
+
+    final products = _visibleProducts(all.newestFirst());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -141,42 +135,37 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
             ),
           ),
         if (products.isEmpty)
-          const Text('Belum ada produk untuk kategori ini.')
+          // Tidak ada yang cocok (kategori kosong atau filter terlalu ketat).
+          const NoResults(message: 'No results found')
         else
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: gaiaProductGridDelegate(),
             itemCount: products.length,
-            itemBuilder: (context, index) {
-              final product = products[index];
-              final price = formatThousands(product.price);
-              Future<void> openDetail() async {
-                final changed = await Navigator.push<bool>(
-                  context,
-                  gaiaPageRoute(
-                    (_) => ProductDetailPage(product: product, api: widget.api),
-                  ),
-                );
-                if (mounted && changed == true) {
-                  _reload();
-                }
-              }
-
-              return GaiaProductCard(
-                title: product.title,
-                subtitle: conditionLabel(product.condition),
-                price: 'Rp$price',
-                imageUrl: product.imageUrl,
-                onTap: openDetail,
-                actionLabel: 'Add to bag',
-                action: BagToggleButton(product: product),
-              );
-            },
+            itemBuilder: (context, index) => _card(products[index]),
           ),
       ],
     );
   }
+
+  Widget _card(Product product) => GaiaProductCard(
+    title: product.title,
+    subtitle: conditionLabel(product.condition),
+    price: formatRupiah(product.price),
+    imageUrl: product.imageUrl,
+    onTap: () async {
+      // Diedit atau dihapus di halaman detail: muat ulang daftar.
+      final changed = await openProductDetail(
+        context,
+        product,
+        api: widget.api,
+      );
+      if (mounted && changed) _reload();
+    },
+    actionLabel: 'Add to bag',
+    action: BagToggleButton(product: product),
+  );
 
   @override
   Widget build(BuildContext context) => Theme(
@@ -194,7 +183,6 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
               onSearch: () {},
               searchController: _searchController,
               onSearchSubmitted: _openSearch,
-              onWishlist: widget.onWishlist,
               onBag: widget.onBag,
             ),
             Expanded(

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../design_system/gaia_design.dart';
-import '../models/product.dart';
-import '../services/bag_service.dart';
-import 'shopping_bag_page.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../../product/domain/entities/product.dart';
+import '../state/bag_service.dart';
+import '../pages/shopping_bag_page.dart';
 
 final _openBagRoutes = Expando<ModalBottomSheetRoute<void>>();
 

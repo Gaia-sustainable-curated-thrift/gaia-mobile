@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../design_system/gaia_design.dart';
-import '../design_system/gaia_format.dart';
-import '../design_system/gaia_motion.dart';
-import '../models/product.dart';
-import '../models/product_labels.dart';
-import '../repositories/product_repository.dart';
-import '../services/product_api.dart';
-import '../services/user_session.dart';
-import 'user/account_forms.dart';
-import 'listing_form_parts.dart';
-import 'product_search_page.dart';
-import 'user/account_sections.dart';
-import 'bag_actions.dart';
+import '../../domain/usecases/listing_usecases.dart';
+import '../../domain/usecases/catalog_usecases.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../../../core/design_system/gaia_format.dart';
+import '../../../bag/presentation/widgets/bag_actions.dart';
+import '../../../user/data/user_session.dart';
+import '../../data/product_api.dart';
+import '../../domain/entities/listing_photo.dart';
+import '../../domain/entities/product.dart';
+import '../../domain/repositories/product_repository.dart';
+import '../product_labels.dart';
+import '../widgets/listing_form_parts.dart';
 
+/// Form menjual barang dalam 3 langkah (Photos, Details, Review). Kalau
+/// [product] diisi, form dipakai untuk mengedit listing itu.
 class ProductListingPage extends StatefulWidget {
   const ProductListingPage({super.key, this.api, this.onBack, this.product});
   final ProductRepository? api;
@@ -25,6 +28,8 @@ class ProductListingPage extends StatefulWidget {
   State<ProductListingPage> createState() => ProductListingPageState();
 }
 
+/// State form listing. Dibuat publik supaya `confirmLeave` bisa dipanggil
+/// dari main.dart saat pengguna pindah tab.
 class ProductListingPageState extends State<ProductListingPage> {
   /// Halaman listing yang sedang aktif. main.dart memakainya untuk bertanya
   /// "yakin keluar?" sebelum pindah tab, tanpa GlobalKey (yang bisa bentrok
@@ -38,6 +43,9 @@ class ProductListingPageState extends State<ProductListingPage> {
   final _picker = ImagePicker();
   final List<XFile> _photos = [];
   late final ProductRepository _api;
+  late final _getCategories = GetCategories(_api);
+  late final _createListingUseCase = CreateListing(_api);
+  late final _updateListingUseCase = UpdateListing(_api);
   Future<List<ProductCategory>>? _categories;
   ProductCategory? _category;
   String _condition = 'good';
@@ -73,6 +81,7 @@ class ProductListingPageState extends State<ProductListingPage> {
     super.initState();
     current = this;
     _api = widget.api ?? ProductApi();
+    // Mode edit: isi form dengan data listing yang ada. Mode buat baru: kosong.
     final product = widget.product;
     if (product != null) {
       _title.text = product.title;
@@ -103,97 +112,102 @@ class ProductListingPageState extends State<ProductListingPage> {
     super.dispose();
   }
 
+  void _snack(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  /// Harga sebagai angka: "1.250.000" di kolom -> 1250000.
+  int get _priceValue => int.parse(_price.text.replaceAll('.', ''));
+
   Future<void> _addPhotos() async {
+    const maxPhotos = 5;
+    const maxBytes = 5 * 1024 * 1024;
     try {
       final selected = await _picker.pickMultiImage();
       if (!mounted) return;
-      if (selected.length + _photos.length > 5) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Select maximum 5 photos.')),
-        );
+      if (selected.length + _photos.length > maxPhotos) {
+        _snack('Select maximum $maxPhotos photos.');
         return;
       }
+      // Cek ukuran dulu di sini; kalau dibiarkan, server baru menolaknya
+      // setelah semua foto selesai diunggah.
       for (final photo in selected) {
-        if (await photo.length() > 5 * 1024 * 1024) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Each photo must be 5 MB or smaller.'),
-              ),
-            );
-          }
+        if (await photo.length() > maxBytes) {
+          if (mounted) _snack('Each photo must be 5 MB or smaller.');
           return;
         }
       }
       if (mounted) setState(() => _photos.addAll(selected));
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open your photos.')),
-        );
-      }
+      if (mounted) _snack('Unable to open your photos.');
     }
   }
 
+  /// Tombol terakhir: "List item" (buat baru) atau "Save changes" (edit).
   Future<void> _submit() async {
     if (_busy) return;
     if (!_form.currentState!.validate()) return;
     if (_category == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Select a category.')));
+      _snack('Select a category.');
       return;
     }
     final session = UserScope.maybeOf(context);
     setState(() => _busy = true);
     try {
+      // Belum login: buka halaman login dulu, lanjut hanya kalau berhasil masuk.
       if (session?.api.token == null) {
-        await Navigator.push(
-          context,
-          gaiaPageRoute<void>((_) => const LoginPage(returnToPrevious: true)),
-        );
+        await context.push<void>(GaiaRoutes.login, extra: true);
         if (!mounted || session?.api.token == null) return;
       }
-      final product = widget.product;
-      if (product != null) {
-        await _api.updateListing(
-          id: product.id,
-          token: session!.api.token!,
-          category: _category!.id,
-          title: _title.text.trim(),
-          condition: _condition,
-          price: int.parse(_price.text.replaceAll('.', '')),
-        );
-        if (mounted) Navigator.of(context).pop(true);
-        return;
+      final token = session!.api.token!;
+      if (_editing) {
+        await _saveChanges(token);
+      } else {
+        await _createListing(token);
       }
-      await _api.createListing(
-        token: session!.api.token!,
-        category: _category!.id,
-        title: _title.text.trim(),
-        condition: _condition,
-        price: int.parse(_price.text.replaceAll('.', '')),
-        photos: List.of(_photos),
-      );
-      if (!mounted) return;
-      setState(() {
-        _title.clear();
-        _price.clear();
-        _photos.clear();
-        _category = null;
-        _condition = 'good';
-        _step = 0;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Your item has been listed.')),
-      );
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$error')));
-      }
+      if (mounted) _snack('$error');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _saveChanges(String token) async {
+    await _updateListingUseCase(
+      id: widget.product!.id,
+      token: token,
+      category: _category!.id,
+      title: _title.text.trim(),
+      condition: _condition,
+      price: _priceValue,
+    );
+    // Kembali ke detail; pemanggil memuat ulang datanya (hasil true).
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _createListing(String token) async {
+    await _createListingUseCase(
+      token: token,
+      category: _category!.id,
+      title: _title.text.trim(),
+      condition: _condition,
+      price: _priceValue,
+      // XFile (dari galeri) dibungkus jadi ListingPhoto, tipe milik domain.
+      photos: [
+        for (final photo in _photos)
+          ListingPhoto(name: photo.name, readBytes: photo.readAsBytes),
+      ],
+    );
+    if (!mounted) return;
+    // Kosongkan form dan kembali ke langkah pertama, siap membuat listing lain.
+    setState(() {
+      _title.clear();
+      _price.clear();
+      _photos.clear();
+      _category = null;
+      _condition = 'good';
+      _step = 0;
+    });
+    _snack('Your item has been listed.');
   }
 
   @override
@@ -221,15 +235,12 @@ class ProductListingPageState extends State<ProductListingPage> {
                     onSearchSubmitted: (query) async {
                       if (query.trim().isEmpty) return;
                       FocusScope.of(context).unfocus();
-                      await Navigator.push(
-                        context,
-                        gaiaPageRoute<void>(
-                          (routeContext) => ProductSearchPage(
-                            initialQuery: query.trim(),
-                            api: _api,
-                            onWishlist: () => openWishlist(routeContext),
-                            onBag: () => openShoppingBag(context),
-                          ),
+                      await context.push<void>(
+                        GaiaRoutes.search,
+                        extra: (
+                          query: query.trim(),
+                          api: _api,
+                          onBag: () => openShoppingBag(context),
                         ),
                       );
                       if (mounted) _search.clear();
@@ -261,6 +272,14 @@ class ProductListingPageState extends State<ProductListingPage> {
                                 alignment: Alignment.topCenter,
                                 child: AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 250),
+                                  // Langkah lama langsung hilang, hanya langkah
+                                  // baru yang beranimasi masuk, jadi teks keduanya
+                                  // tidak bertumpuk.
+                                  reverseDuration: Duration.zero,
+                                  layoutBuilder: (current, previous) => Stack(
+                                    alignment: Alignment.topCenter,
+                                    children: [?current],
+                                  ),
                                   transitionBuilder: (child, animation) =>
                                       FadeTransition(
                                         opacity: animation,
@@ -360,7 +379,7 @@ class ProductListingPageState extends State<ProductListingPage> {
         _category = category;
         _showCategories = false;
       }),
-      onRetry: () => setState(() => _categories = _api.fetchCategories()),
+      onRetry: () => setState(() => _categories = _getCategories()),
     ),
     const SizedBox(height: 24),
     FormLabel('Listing title'),
@@ -453,13 +472,14 @@ class ProductListingPageState extends State<ProductListingPage> {
     ),
   ];
 
-  // Cek isian langkah ini dulu sebelum pindah ke langkah berikutnya.
+  // Cek isian langkah ini dulu sebelum pindah ke langkah berikutnya. Hanya
+  // langkah Details yang punya isian wajib (judul, harga, kategori); langkah
+  // Photos boleh dilewati.
   void _next() {
     if (_steps[_step] == 'Details') {
       if (!_form.currentState!.validate()) return;
       if (_category == null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Select a category.')));
+        _snack('Select a category.');
         return;
       }
     }
@@ -498,7 +518,7 @@ class ProductListingPageState extends State<ProductListingPage> {
     setState(() {
       _showCategories = !_showCategories;
       // Kategori baru diminta ke server saat kotak pertama kali dibuka.
-      if (_showCategories) _categories ??= _api.fetchCategories();
+      if (_showCategories) _categories ??= _getCategories();
     });
   }
 

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaia_mobile/pages/bag_actions.dart';
-import 'package:gaia_mobile/pages/shopping_bag_page.dart';
-import 'package:gaia_mobile/models/product.dart';
-import 'package:gaia_mobile/services/bag_service.dart';
-import 'package:gaia_mobile/services/product_api.dart';
-import 'package:gaia_mobile/services/user_session.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:gaia_mobile/features/bag/presentation/state/bag_service.dart';
+import 'package:gaia_mobile/features/bag/presentation/pages/shopping_bag_page.dart';
+import 'package:gaia_mobile/features/bag/presentation/widgets/bag_actions.dart';
+import 'package:gaia_mobile/features/product/data/product_api.dart';
+import 'package:gaia_mobile/features/product/domain/entities/product.dart';
+import 'package:gaia_mobile/features/user/data/user_session.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Products extends ProductApi {
   @override

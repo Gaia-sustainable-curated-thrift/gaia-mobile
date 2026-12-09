@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../design_system/gaia_design.dart';
-import '../services/user_session.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../../user/data/user_session.dart';
 
 /// Tombol simpan ke wishlist. Bisa berbentuk ikon hati kecil (di navbar)
 /// atau tombol selebar layar ([fullWidth]).

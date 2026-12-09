@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gaia_mobile/features/product/data/product_api.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:gaia_mobile/services/product_api.dart';
 
 void main() {
   for (final blockedByCors in [false, true]) {

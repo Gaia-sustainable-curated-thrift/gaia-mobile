@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaia_mobile/design_system/gaia_design.dart';
+import 'package:gaia_mobile/core/design_system/gaia_design.dart';
 import 'package:gaia_mobile/main.dart';
-import 'package:gaia_mobile/pages/product_home_page.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_home_page.dart';
 
 void main() {
   testWidgets('bottom navigation leaves space for the page content', (

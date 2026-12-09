@@ -2,26 +2,27 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../design_system/gaia_design.dart';
-import '../design_system/gaia_format.dart';
-import '../design_system/gaia_motion.dart';
-import '../models/product.dart';
-import '../models/product_labels.dart';
-import '../repositories/product_repository.dart';
-import '../services/product_api.dart';
+import '../../domain/usecases/catalog_usecases.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../../../core/design_system/gaia_format.dart';
+import '../../../bag/presentation/widgets/bag_actions.dart';
+import '../../data/product_api.dart';
+import '../../domain/entities/product.dart';
+import '../../domain/repositories/product_repository.dart';
+import '../product_labels.dart';
+import '../widgets/no_results.dart';
+import '../widgets/price_range_fields.dart';
 import 'product_page.dart';
-import 'bag_actions.dart';
 
+/// Hasil pencarian. Kata kunci dan filter dikirim ke server; hasilnya dicek
+/// ulang di sini karena server lama mengabaikan parameter baru.
 class ProductSearchPage extends StatefulWidget {
   const ProductSearchPage({
     super.key,
-    required this.onWishlist,
     required this.onBag,
     this.api,
     this.initialQuery = '',
   });
-
-  final VoidCallback onWishlist;
   final VoidCallback onBag;
   final ProductRepository? api;
   final String initialQuery;
@@ -63,7 +64,9 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
   }
 
   // Teks, harga, kondisi, dan gender disaring oleh server.
-  Future<List<Product>> _fetch() => _api.searchProducts(
+  late final _searchProducts = SearchProducts(_api);
+
+  Future<List<Product>> _fetch() => _searchProducts(
     query: _queryText,
     departments: _appliedDepartments,
     conditions: _appliedConditions,
@@ -130,7 +133,6 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
             GaiaNavBar(
               onBack: () => Navigator.pop(context),
               onSearch: () {},
-              onWishlist: widget.onWishlist,
               onBag: widget.onBag,
               searchController: _search,
               onSearchChanged: (value) {
@@ -267,14 +269,9 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
   );
 
   Future<void> _openProduct(Product product) async {
-    final changed = await Navigator.push<bool>(
-      context,
-      gaiaPageRoute(
-        (_) => ProductDetailPage(product: product, api: widget.api),
-      ),
-    );
+    final changed = await openProductDetail(context, product, api: widget.api);
     // Produk diedit atau dihapus di halaman detail, jadi muat ulang hasilnya.
-    if (mounted && changed == true) _reload();
+    if (mounted && changed) _reload();
   }
 
   Widget _filters(bool supportsDepartment) => Form(
@@ -289,13 +286,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
           const SizedBox(height: 20),
           Text('Price Range', style: GaiaText.body),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: _priceField(_minPrice, 'From')),
-              const SizedBox(width: 12),
-              Expanded(child: _priceField(_maxPrice, 'To')),
-            ],
-          ),
+          PriceRangeFields(minimum: _minPrice, maximum: _maxPrice),
           const SizedBox(height: 20),
           _options(
             'Gender',
@@ -332,33 +323,6 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
           ),
         ],
       ),
-    ),
-  );
-
-  Widget _priceField(
-    TextEditingController controller,
-    String hint,
-  ) => TextFormField(
-    controller: controller,
-    keyboardType: TextInputType.number,
-    inputFormatters: [ThousandsFormatter()],
-    validator: (value) {
-      if (value != null && value.isNotEmpty && _parsePrice(value) == null) {
-        return 'Invalid price';
-      }
-      final min = _parsePrice(_minPrice.text);
-      final max = _parsePrice(_maxPrice.text);
-      if (controller == _maxPrice && min != null && max != null && min > max) {
-        return 'Must be ≥ From';
-      }
-      return null;
-    },
-    decoration: InputDecoration(
-      hintText: hint,
-      filled: true,
-      fillColor: GaiaColors.greenHover,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
     ),
   );
 
@@ -423,21 +387,10 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
     ],
   );
 
-  Widget _emptyState() => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 24, 8, 32),
-    child: Column(
-      children: [
-        Image.asset('assets/home/search_empty.png', width: 158, height: 151),
-        const SizedBox(height: 32),
-        Text(
-          _queryText.isEmpty
-              ? 'No results found'
-              : 'No result yet for\n“$_queryText”',
-          textAlign: TextAlign.center,
-          style: GaiaText.heading.copyWith(color: GaiaColors.green),
-        ),
-      ],
-    ),
+  Widget _emptyState() => NoResults(
+    message: _queryText.isEmpty
+        ? 'No results found'
+        : 'No result yet for\n“$_queryText”',
   );
 }
 

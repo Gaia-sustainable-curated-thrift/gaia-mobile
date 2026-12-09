@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../design_system/gaia_design.dart';
-import '../services/product_catalog_controller.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../state/product_catalog_controller.dart';
 
 /// Menampilkan spinner, pesan gagal + tombol coba lagi, atau isinya,
 /// tergantung status controller. Dipakai semua daftar produk.

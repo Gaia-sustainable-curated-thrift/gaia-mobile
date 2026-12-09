@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaia_mobile/design_system/gaia_format.dart';
-import 'package:gaia_mobile/models/product.dart';
-import 'package:gaia_mobile/pages/product_page.dart';
-import 'package:gaia_mobile/services/product_api.dart';
+import 'package:gaia_mobile/core/design_system/gaia_format.dart';
+import 'package:gaia_mobile/features/product/data/product_api.dart';
+import 'package:gaia_mobile/features/product/domain/entities/product.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_page.dart';
 
 const _jacket = Product(
   id: 1,

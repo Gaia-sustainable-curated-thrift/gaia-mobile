@@ -1,3 +1,5 @@
+/// Satu produk (listing) dari katalog. Entitas ini murni data: cara membacanya
+/// dari JSON ada di `data/product_mapper.dart`.
 class Product {
   const Product({
     required this.id,
@@ -34,39 +36,16 @@ class Product {
   final int? categoryId;
   final String? slug;
   final String status;
+}
 
-  factory Product.fromJson(Map<String, dynamic> json) => Product(
-    id: json['id'] as int,
-    title: json['title'] as String? ?? 'Untitled product',
-    description: json['description'] as String? ?? '',
-    price: (json['price'] as num?)?.toInt() ?? 0,
-    condition: json['condition'] as String? ?? 'good',
-    categoryName: json['category_name'] as String? ?? 'Uncategorized',
-    sellerName: json['seller_name'] as String? ?? 'GAIA seller',
-    imageUrl: json['image_url'] as String?,
-    createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
-    department: json['department'] as String?,
-    sellerAverageRating: (json['seller_average_rating'] as num?)?.toDouble(),
-    sellerReviewCount: (json['seller_review_count'] as num?)?.toInt(),
-    wishlistCount: (json['wishlist_count'] as num?)?.toInt(),
-    categoryId: (json['category'] as num?)?.toInt(),
-    slug: json['slug'] as String?,
-    status: json['status'] as String? ?? 'available',
-  );
-
-  Map<String, dynamic> toCatalogJson() => {
-    'id': id,
-    'title': title,
-    'description': description,
-    'price': price,
-    'condition': condition,
-    'category': categoryId,
-    'category_name': categoryName,
-    'seller_name': sellerName,
-    'image_url': imageUrl,
-    'created_at': createdAt?.toIso8601String(),
-    'department': department,
-    'slug': slug,
-    'status': status,
-  };
+extension ProductOrdering on Iterable<Product> {
+  /// Urutan "terbaru dulu". Kalau tanggal dibuat sama (atau kosong), ID yang
+  /// lebih besar dianggap lebih baru. Mengembalikan salinan, daftar asli tidak berubah.
+  List<Product> newestFirst() {
+    final epoch = DateTime(1970);
+    return [...this]..sort((a, b) {
+      final byDate = (b.createdAt ?? epoch).compareTo(a.createdAt ?? epoch);
+      return byDate != 0 ? byDate : b.id.compareTo(a.id);
+    });
+  }
 }

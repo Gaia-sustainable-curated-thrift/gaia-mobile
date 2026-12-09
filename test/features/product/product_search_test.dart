@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaia_mobile/models/product.dart';
-import 'package:gaia_mobile/pages/product_search_page.dart';
-import 'package:gaia_mobile/pages/product_home_page.dart';
-import 'package:gaia_mobile/services/product_api.dart';
+import 'package:gaia_mobile/features/product/data/product_api.dart';
+import 'package:gaia_mobile/features/product/domain/entities/product.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_home_page.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_search_page.dart';
+
+import '../../support/routed_app.dart';
 
 class _SearchApi extends ProductApi {
   // Newest-first requests are served from the same fixed list in tests.
@@ -54,14 +56,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      routedApp(
         theme: ThemeData(splashFactory: NoSplash.splashFactory),
         home: Scaffold(
-          body: ProductHomePage(
-            api: _SearchApi(),
-            onWishlist: () {},
-            onBag: () {},
-          ),
+          body: ProductHomePage(api: _SearchApi(), onBag: () {}),
         ),
       ),
     );
@@ -86,7 +84,7 @@ void main() {
   });
   Widget page() => MaterialApp(
     theme: ThemeData(splashFactory: NoSplash.splashFactory),
-    home: ProductSearchPage(api: _SearchApi(), onWishlist: () {}, onBag: () {}),
+    home: ProductSearchPage(api: _SearchApi(), onBag: () {}),
   );
 
   testWidgets('search displays matching products and empty state', (

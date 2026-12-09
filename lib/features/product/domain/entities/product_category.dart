@@ -1,3 +1,6 @@
+/// Sub-kategori (misalnya Tops) beserta departemennya (Women/Men).
+/// `fromCatalog` bernilai true kalau daftarnya disusun dari produk, karena
+/// server lama belum punya endpoint kategori.
 class ProductCategory {
   const ProductCategory({
     required this.id,
@@ -9,11 +12,4 @@ class ProductCategory {
   final String name;
   final String department;
   final bool fromCatalog;
-
-  factory ProductCategory.fromJson(Map<String, dynamic> json) =>
-      ProductCategory(
-        id: json['id'] as int,
-        name: json['name'] as String,
-        department: json['department'] as String,
-      );
 }

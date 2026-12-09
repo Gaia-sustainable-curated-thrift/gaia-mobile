@@ -1,16 +1,30 @@
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 
-import '../design_system/gaia_design.dart';
-import '../design_system/gaia_motion.dart';
-import '../models/product.dart';
-import '../repositories/product_repository.dart';
-import '../services/product_api.dart';
-import '../services/user_session.dart';
-import 'bag_actions.dart';
-import 'product_detail_sections.dart';
-import 'product_listing_page.dart';
-import 'product_search_page.dart';
-import 'save_product_button.dart';
+import '../../domain/usecases/listing_usecases.dart';
+import '../../domain/usecases/catalog_usecases.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../../bag/presentation/widgets/bag_actions.dart';
+import '../../../user/data/user_session.dart';
+import '../../data/product_api.dart';
+import '../../domain/entities/product.dart';
+import '../../domain/repositories/product_repository.dart';
+import '../widgets/product_detail_sections.dart';
+
+/// Membuka halaman detail dan menunggu sampai ditutup. Hasilnya true kalau
+/// produk diedit atau dihapus di sana, artinya daftar pemanggil perlu dimuat ulang.
+Future<bool> openProductDetail(
+  BuildContext context,
+  Product product, {
+  ProductRepository? api,
+}) async {
+  final changed = await context.push<bool>(
+    GaiaRoutes.product(product.id),
+    extra: (product: product, api: api),
+  );
+  return changed == true;
+}
 
 /// Halaman detail satu produk. Halaman ini mengurus data dan aksi (edit,
 /// hapus, buka produk lain); tampilannya ada di product_detail_sections.dart.
@@ -27,6 +41,9 @@ class ProductDetailPage extends StatefulWidget {
 class _ProductDetailPageState extends State<ProductDetailPage> {
   late final ProductRepository _repository = widget.api ?? ProductApi();
   final _searchController = TextEditingController();
+  late final _getNewest = GetNewestProducts(_repository);
+  late final _getProduct = GetProduct(_repository);
+  late final _deleteListing = DeleteListing(_repository);
   late final Future<List<Product>> _recommendations;
 
   // Data lengkap (rating seller, jumlah wishlist) ada di endpoint detail,
@@ -37,8 +54,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   @override
   void initState() {
     super.initState();
-    _recommendations = _repository.fetchNewest(limit: AlsoSeeSection.count + 1);
-    _details = _repository.fetchProduct(widget.product.id);
+    _recommendations = _getNewest(limit: AlsoSeeSection.count + 1);
+    _details = _getProduct(widget.product.id);
   }
 
   @override
@@ -48,19 +65,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   void _reloadDetails() {
-    setState(() => _details = _repository.fetchProduct(widget.product.id));
+    setState(() => _details = _getProduct(widget.product.id));
   }
 
   void _showMessage(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _edit() async {
-    final changed = await Navigator.of(context).push<bool>(
-      gaiaPageRoute(
-        (_) => Scaffold(
-          body: ProductListingPage(product: widget.product, api: widget.api),
-        ),
-      ),
+    final changed = await context.push<bool>(
+      GaiaRoutes.listing,
+      extra: (product: widget.product, api: widget.api),
     );
     // Setelah berhasil diedit, kembali ke daftar supaya datanya dimuat ulang.
     if (mounted && changed == true) Navigator.of(context).pop(true);
@@ -82,7 +96,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       if (UserScope.maybeOf(context)?.api.token != token) {
         throw Exception('Sesi berubah. Silakan masuk lagi.');
       }
-      await _repository.deleteListing(widget.product.id, token);
+      await _deleteListing(widget.product.id, token);
       if (!mounted) return;
       _showMessage('Listing deleted.');
       Navigator.of(context).pop(true);
@@ -95,25 +109,18 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   /// Membuka produk lain dari "Also see".
   Future<void> _openOther(Product other) async {
-    final changed = await Navigator.push<bool>(
-      context,
-      gaiaPageRoute((_) => ProductDetailPage(product: other, api: widget.api)),
-    );
-    if (mounted && changed == true) Navigator.of(context).pop(true);
+    final changed = await openProductDetail(context, other, api: widget.api);
+    // Kalau produk itu diedit atau dihapus, tutup juga halaman ini supaya
+    // daftar di belakangnya dimuat ulang.
+    if (mounted && changed) Navigator.of(context).pop(true);
   }
 
   Future<void> _search(String query) async {
     if (query.trim().isEmpty) return;
     FocusScope.of(context).unfocus();
-    await Navigator.push(
-      context,
-      gaiaPageRoute<void>(
-        (_) => ProductSearchPage(
-          initialQuery: query.trim(),
-          onWishlist: _backToMainTabs,
-          onBag: _backToMainTabs,
-        ),
-      ),
+    await context.push<void>(
+      GaiaRoutes.search,
+      extra: (query: query.trim(), api: null, onBag: _backToMainTabs),
     );
     if (mounted) _searchController.clear();
   }
@@ -141,14 +148,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               onSearch: () {},
               searchController: _searchController,
               onSearchSubmitted: _search,
-              onWishlist: _backToMainTabs,
               onBag: () => openShoppingBag(context),
-              wishlistButton: session == null
-                  ? null
-                  : SaveProductButton(
-                      productId: product.id,
-                      onSaved: _reloadDetails,
-                    ),
             ),
             Expanded(
               child: ListView(

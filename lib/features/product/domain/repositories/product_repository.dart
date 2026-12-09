@@ -1,7 +1,6 @@
-import 'package:image_picker/image_picker.dart';
-
-import '../models/product.dart';
-import '../models/product_category.dart';
+import '../entities/listing_photo.dart';
+import '../entities/product.dart';
+import '../entities/product_category.dart';
 
 /// Yang dibutuhkan layar Product dari lapisan data, tanpa tahu soal HTTP,
 /// cache, atau JSON. Halaman dan controller bergantung pada interface ini;
@@ -36,7 +35,7 @@ abstract interface class ProductRepository {
     required String title,
     required String condition,
     required int price,
-    required List<XFile> photos,
+    required List<ListingPhoto> photos,
   });
 
   Future<void> updateListing({

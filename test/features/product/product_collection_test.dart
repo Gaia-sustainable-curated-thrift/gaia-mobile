@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaia_mobile/models/product.dart';
-import 'package:gaia_mobile/pages/product_collection_page.dart';
-import 'package:gaia_mobile/services/product_api.dart';
+import 'package:gaia_mobile/features/product/data/product_api.dart';
+import 'package:gaia_mobile/features/product/domain/entities/product.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_collection_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeProducts extends ProductApi {
@@ -50,7 +50,6 @@ void main() {
           title: 'Picked For You',
           api: FakeProducts(),
           onBag: () {},
-          onWishlist: () {},
         ),
       ),
     );
@@ -69,7 +68,6 @@ void main() {
           title: 'Picked For You',
           api: FakeProducts(),
           onBag: () {},
-          onWishlist: () {},
         ),
       ),
     );
@@ -95,7 +93,6 @@ void main() {
           title: 'Picked For You',
           api: FakeProducts(),
           onBag: () {},
-          onWishlist: () {},
         ),
       ),
     );
@@ -131,7 +128,6 @@ void main() {
             department: 'Women',
             api: FakeProducts(),
             onBag: () {},
-            onWishlist: () {},
           ),
         ),
       );

@@ -1,7 +1,7 @@
-import 'package:gaia_mobile/models/product.dart';
-import 'package:gaia_mobile/models/product_category.dart';
-import 'package:gaia_mobile/repositories/product_repository.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:gaia_mobile/features/product/domain/entities/listing_photo.dart';
+import 'package:gaia_mobile/features/product/domain/entities/product.dart';
+import 'package:gaia_mobile/features/product/domain/entities/product_category.dart';
+import 'package:gaia_mobile/features/product/domain/repositories/product_repository.dart';
 
 /// A ProductRepository that keeps everything in memory. It does not extend
 /// ProductApi, which proves the screens depend only on the interface.
@@ -59,7 +59,7 @@ class InMemoryProductRepository implements ProductRepository {
     required String title,
     required String condition,
     required int price,
-    required List<XFile> photos,
+    required List<ListingPhoto> photos,
   }) async {
     final product = Product(
       id: _products.length + 1,

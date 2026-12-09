@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../models/product.dart';
+import '../../domain/entities/product.dart';
 
 enum CatalogStatus { loading, ready, error }
 

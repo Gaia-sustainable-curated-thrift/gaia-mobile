@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaia_mobile/models/product.dart';
-import 'package:gaia_mobile/pages/product_collection_page.dart';
-import 'package:gaia_mobile/pages/product_home_page.dart';
-import 'package:gaia_mobile/pages/product_page.dart';
-import 'package:gaia_mobile/repositories/product_repository.dart';
-import 'package:gaia_mobile/services/product_api.dart';
+import 'package:gaia_mobile/features/product/data/product_api.dart';
+import 'package:gaia_mobile/features/product/domain/entities/product.dart';
+import 'package:gaia_mobile/features/product/domain/repositories/product_repository.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_collection_page.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_home_page.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/in_memory_product_repository.dart';
@@ -39,11 +39,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: ProductHomePage(
-            api: repository,
-            onWishlist: () {},
-            onBag: () {},
-          ),
+          body: ProductHomePage(api: repository, onBag: () {}),
         ),
       ),
     );
@@ -67,7 +63,6 @@ void main() {
           title: 'Picked For You',
           api: repository,
           onBag: () {},
-          onWishlist: () {},
         ),
       ),
     );

@@ -1,18 +1,20 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 
-import '../design_system/gaia_design.dart';
-import '../design_system/gaia_format.dart';
-import '../design_system/gaia_motion.dart';
-import '../models/product.dart';
-import '../models/product_labels.dart';
-import '../services/bag_service.dart';
-import '../services/transaction_api.dart';
-import '../services/user_session.dart';
-import 'user/account_forms.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../../../core/design_system/gaia_format.dart';
+import '../../../product/domain/entities/product.dart';
+import '../../../product/presentation/product_labels.dart';
+import '../../../transaction/data/transaction_api.dart';
+import '../../../user/data/user_session.dart';
+import '../state/bag_service.dart';
 
+/// Isi shopping bag (bottom sheet): daftar barang, tombol Remove dengan Undo,
+/// dan Checkout.
 class ShoppingBagPage extends StatefulWidget {
   const ShoppingBagPage({super.key});
 
@@ -89,6 +91,8 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
     }
   }
 
+  /// Undo setelah Remove: barang dikembalikan ke posisi semula di layar dulu
+  /// (optimistic), baru ditambahkan lagi ke bag di server.
   Future<void> _undo(Product product, int index) async {
     final bag = BagScope.maybeOf(context);
     if (bag == null) return;
@@ -106,6 +110,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
     } catch (error) {
       if (!mounted) return;
 
+      // Server menolak: barang yang tadi dikembalikan ke layar dicabut lagi.
       setState(
         () =>
             _local = List.of(_local ?? <Product>[])
@@ -125,10 +130,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
     if (session == null) return;
 
     if (session.user == null) {
-      await Navigator.push(
-        context,
-        gaiaPageRoute<void>((_) => const LoginPage(returnToPrevious: true)),
-      );
+      await context.push<void>(GaiaRoutes.login, extra: true);
 
       if (!mounted) return;
 

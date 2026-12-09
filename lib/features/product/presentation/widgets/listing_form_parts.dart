@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../design_system/gaia_design.dart';
-import '../models/product_category.dart';
-import '../models/product_labels.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../domain/entities/product_category.dart';
+import '../product_labels.dart';
 
 // Potongan-potongan tampilan untuk form listing. State-nya (foto, kategori,
 // langkah yang aktif) tetap dipegang ProductListingPage.
@@ -33,6 +33,7 @@ InputDecoration listingInputDecoration(String hint) {
   );
 }
 
+/// Judul kecil di atas tiap kolom form listing.
 class FormLabel extends StatelessWidget {
   const FormLabel(this.text, {super.key});
 

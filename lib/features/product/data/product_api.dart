@@ -1,15 +1,16 @@
-import 'dart:convert';
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/product.dart';
-import '../models/product_category.dart';
-import '../repositories/product_repository.dart';
+import '../domain/entities/listing_photo.dart';
+import '../domain/entities/product.dart';
+import '../domain/entities/product_category.dart';
+import '../domain/repositories/product_repository.dart';
+import 'product_mapper.dart';
 
-export '../models/product_category.dart';
+export '../domain/entities/product_category.dart';
 
 /// Implementasi [ProductRepository] lewat REST API Django. Katalog, detail
 /// produk, dan kategori disimpan di perangkat supaya tetap terbaca saat offline.
@@ -76,7 +77,9 @@ class ProductApi implements ProductRepository {
     final data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! List) throw Exception('Format kategori tidak sesuai.');
     final categories = data
-        .map((row) => ProductCategory.fromJson(row as Map<String, dynamic>))
+        .map(
+          (row) => ProductMapper.categoryFromJson(row as Map<String, dynamic>),
+        )
         .toList();
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -93,7 +96,10 @@ class ProductApi implements ProductRepository {
       final raw = prefs.getString(_categoriesKey);
       if (raw == null) return null;
       return (jsonDecode(raw) as List)
-          .map((row) => ProductCategory.fromJson(row as Map<String, dynamic>))
+          .map(
+            (row) =>
+                ProductMapper.categoryFromJson(row as Map<String, dynamic>),
+          )
           .toList();
     } catch (_) {
       return null;
@@ -107,7 +113,7 @@ class ProductApi implements ProductRepository {
     required String title,
     required String condition,
     required int price,
-    required List<XFile> photos,
+    required List<ListingPhoto> photos,
   }) async {
     final request = http.MultipartRequest('POST', Uri.parse(endpoint))
       ..headers['Authorization'] = 'Token $token'
@@ -119,7 +125,7 @@ class ProductApi implements ProductRepository {
         'price': '$price',
       });
     for (final photo in photos) {
-      final bytes = await photo.readAsBytes();
+      final bytes = await photo.readBytes();
       if (bytes.length > 5 * 1024 * 1024) {
         throw Exception('Each photo must be 5 MB or smaller.');
       }
@@ -142,7 +148,7 @@ class ProductApi implements ProductRepository {
             : 'Listing gagal disimpan (${response.statusCode}).',
       );
     }
-    final product = Product.fromJson(data as Map<String, dynamic>);
+    final product = ProductMapper.fromJson(data as Map<String, dynamic>);
     await _discardCatalog();
     return product;
   }
@@ -167,7 +173,11 @@ class ProductApi implements ProductRepository {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _catalogKey,
-        jsonEncode(products.map((product) => product.toCatalogJson()).toList()),
+        jsonEncode(
+          products
+              .map((product) => ProductMapper.toCatalogJson(product))
+              .toList(),
+        ),
       );
     } catch (_) {
       // Storage failure does not prevent displaying fresh data.
@@ -181,7 +191,7 @@ class ProductApi implements ProductRepository {
       final raw = prefs.getString(_catalogKey);
       if (raw == null) return null;
       return (jsonDecode(raw) as List)
-          .map((row) => Product.fromJson(row as Map<String, dynamic>))
+          .map((row) => ProductMapper.fromJson(row as Map<String, dynamic>))
           .toList();
     } catch (_) {
       return null;
@@ -266,12 +276,13 @@ class ProductApi implements ProductRepository {
       decoded = jsonDecode(utf8.decode(nextResponse.bodyBytes));
     }
     return rows
-        .map((row) => Product.fromJson(row as Map<String, dynamic>))
+        .map((row) => ProductMapper.fromJson(row as Map<String, dynamic>))
         .toList();
   }
 
-  /// Kalau jaringan gagal, detail yang pernah dibuka ditampilkan dari
-  /// salinan yang tersimpan.
+  /// Ambil detail satu produk. Berhasil: salinannya disimpan. Gagal karena
+  /// jaringan (atau server error 5xx): pakai salinan yang pernah tersimpan,
+  /// dan kalau belum ada, lempar pesan "tidak ada koneksi".
   @override
   Future<Product> fetchProduct(int id) async {
     final http.Response response;
@@ -293,7 +304,7 @@ class ProductApi implements ProductRepository {
     final json =
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     await _storeProduct(id, json);
-    return Product.fromJson(json);
+    return ProductMapper.fromJson(json);
   }
 
   Exception _offlineError() =>
@@ -315,7 +326,7 @@ class ProductApi implements ProductRepository {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_productKey(id));
       if (raw == null) return null;
-      return Product.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      return ProductMapper.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
       return null;
     }

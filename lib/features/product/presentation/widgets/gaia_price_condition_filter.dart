@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'gaia_format.dart';
+import '../../../../core/design_system/gaia_design.dart';
+import '../../domain/entities/product.dart';
+import 'price_range_fields.dart';
 
-import 'gaia_design.dart';
-
+/// Pilihan filter yang sedang aktif: rentang harga dan kondisi barang.
+/// Nilai kosong (null / himpunan kosong) berarti "tidak dibatasi".
 class GaiaPriceConditionValue {
   const GaiaPriceConditionValue({
     this.minimum,
@@ -13,8 +15,17 @@ class GaiaPriceConditionValue {
   final int? minimum;
   final int? maximum;
   final Set<String> conditions;
+
+  /// True kalau [product] lolos semua batas yang dipilih.
+  bool allows(Product product) =>
+      (minimum == null || product.price >= minimum!) &&
+      (maximum == null || product.price <= maximum!) &&
+      (conditions.isEmpty ||
+          conditions.contains(product.condition.toLowerCase()));
 }
 
+/// Panel "Filters" untuk harga dan kondisi (halaman koleksi). Pilihan baru
+/// berlaku setelah "Apply Filters" ditekan; saat itu [onChanged] dipanggil.
 class GaiaPriceConditionFilter extends StatefulWidget {
   const GaiaPriceConditionFilter({super.key, required this.onChanged});
   final ValueChanged<GaiaPriceConditionValue> onChanged;
@@ -38,9 +49,15 @@ class _GaiaPriceConditionFilterState extends State<GaiaPriceConditionFilter> {
     super.dispose();
   }
 
+  // Kolom harga memakai titik ribuan ("1.250.000"), jadi titiknya dibuang dulu.
   int? _parse(String value) => int.tryParse(value.replaceAll('.', ''));
 
+  void _toggleCondition(String condition) => setState(() {
+    if (!_conditions.add(condition)) _conditions.remove(condition);
+  });
+
   void _apply() {
+    // Berhenti kalau ada kolom harga yang tidak valid (lihat validator di bawah).
     if (!(_form.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
     widget.onChanged(
@@ -73,13 +90,7 @@ class _GaiaPriceConditionFilterState extends State<GaiaPriceConditionFilter> {
           const SizedBox(height: 20),
           Text('Price Range', style: GaiaText.body),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: _priceField(_minimum, 'From')),
-              const SizedBox(width: 12),
-              Expanded(child: _priceField(_maximum, 'To')),
-            ],
-          ),
+          PriceRangeFields(minimum: _minimum, maximum: _maximum),
           const SizedBox(height: 20),
           Text('Condition', style: GaiaText.body),
           const SizedBox(height: 8),
@@ -94,24 +105,15 @@ class _GaiaPriceConditionFilterState extends State<GaiaPriceConditionFilter> {
               ])
                 SizedBox(
                   width: 145,
+                  // Seluruh baris bisa ditekan, bukan hanya kotak centangnya.
                   child: InkWell(
-                    onTap: () => setState(() {
-                      if (!_conditions.add(option.$2)) {
-                        _conditions.remove(option.$2);
-                      }
-                    }),
+                    onTap: () => _toggleCondition(option.$2),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Checkbox(
                           value: _conditions.contains(option.$2),
-                          onChanged: (value) => setState(() {
-                            if (value == true) {
-                              _conditions.add(option.$2);
-                            } else {
-                              _conditions.remove(option.$2);
-                            }
-                          }),
+                          onChanged: (_) => _toggleCondition(option.$2),
                           activeColor: GaiaColors.greenDark,
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
@@ -144,33 +146,6 @@ class _GaiaPriceConditionFilterState extends State<GaiaPriceConditionFilter> {
           ),
         ],
       ),
-    ),
-  );
-
-  Widget _priceField(
-    TextEditingController controller,
-    String hint,
-  ) => TextFormField(
-    controller: controller,
-    keyboardType: TextInputType.number,
-    inputFormatters: [ThousandsFormatter()],
-    validator: (value) {
-      if (value != null && value.isNotEmpty && _parse(value) == null) {
-        return 'Invalid price';
-      }
-      final min = _parse(_minimum.text);
-      final max = _parse(_maximum.text);
-      if (controller == _maximum && min != null && max != null && min > max) {
-        return 'Must be ≥ From';
-      }
-      return null;
-    },
-    decoration: InputDecoration(
-      hintText: hint,
-      filled: true,
-      fillColor: GaiaColors.greenHover,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
     ),
   );
 }
