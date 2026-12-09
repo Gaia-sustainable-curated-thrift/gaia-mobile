@@ -752,3 +752,13 @@ OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode 
 - [Checklist publikasi APK](docs/screenshots/ai/02-release-checklist.png)
 - [Panduan link GitHub Release](docs/screenshots/ai/01-release-guidance.png)
 - [Pembahasan akses Django Admin](docs/screenshots/ai/06-backend-admin-login.png)
+
+### Salma Maharani - Modul Transaksi
+
+| Pertanyaan | Catatan modul Transaksi |
+| --- | --- |
+| Alat AI yang digunakan | OpenAI ChatGPT (GPT-6), digunakan untuk membantu proses pengembangan kode pada repository `gaia-mobile` dan backend `Gaia`. |
+| Strategi prompt | Saya memberikan konteks struktur repository Flutter dan Django, pembagian tanggung jawab modul Transaksi, serta kode yang sedang dikerjakan.Saya meminta bantuan secara bertahap, mulai dari memahami struktur kode, implementasi fitur, integrasi API, hingga debugging dan pengujian. |
+| Tujuan penggunaan | Membantu pengembangan modul Transaksi, meliputi integrasi checkout dengan shopping bag, checkout beberapa barang sekaligus, pengambilan dan penampilan daftar pesanan, autentikasi menggunakan token dari modul User, serta integrasi dengan Django REST Framework. |
+| Keterbatasan AI yang ditemui | AI tidak otomatis mengetahui kondisi terbaru repository dan backend. Beberapa solusi yang diberikan perlu disesuaikan kembali karena terdapat perbedaan antara struktur kode, kontrak API, autentikasi, dan implementasi aktual. Hasil dari AI juga tidak selalu langsung sesuai dengan desain aplikasi dan alur transaksi yang dibutuhkan. |
+| Perbaikan dan keputusan manual | Saya memeriksa dan menyesuaikan kode yang dihasilkan AI dengan struktur proyek serta kebutuhan modul Transaksi. Saya melakukan debugging berdasarkan hasil terminal dan pengujian, menjalankan `flutter analyze`, `flutter test`, serta pengujian backend. Saya juga memeriksa integrasi checkout, autentikasi, dan tampilan daftar pesanan. Keputusan akhir mengenai perubahan kode dan integrasi modul tetap saya tentukan sendiri. |
