@@ -575,53 +575,103 @@ secara manual di lingkungan lokal dan PWS.
 ## Modul Chat / Messaging
 
 Penanggung jawab: **I Gede Devadatta A.D. (2506622481)**.
-Chat menghubungkan buyer dengan seller untuk tanya jawab dan tawar-menawar, serta
-user dengan Gaia Care untuk bantuan umum dan pertanyaan pesanan. Data chat di
-Flutter dan website memakai tabel `Conversation` dan `Message` yang sama, jadi
-pesan yang dikirim dari salah satu aplikasi muncul di aplikasi lain.
 
-Fitur di Flutter:
+Modul ini menghubungkan buyer dengan seller untuk tanya jawab dan tawar-menawar harga, serta menghubungkan pengguna dengan **Gaia Care** untuk bantuan umum dan pertanyaan pesanan. Data chat di Flutter dan website memakai tabel `Conversation` dan `Message` yang sama, jadi pesan yang dikirim dari aplikasi muncul di website, begitu juga sebaliknya.
 
-- Inbox berisi daftar chat, pencarian (nama, produk, nomor pesanan), filter belum dibaca, dan badge jumlah pesan baru. Inbox diperbarui otomatis tiap 15 detik dan bisa ditarik untuk refresh.
-- Tombol **Gaia Care** di inbox membuka chat bantuan.
-- Tombol **Chat Seller** di detail produk membuka (atau melanjutkan) chat dengan seller produk tersebut.
-- Ruang chat menampilkan kartu produk, pesan teks, foto, kartu produk, pesan sistem, dan status *Dibaca*. Pesan baru diambil tiap 4 detik.
-- Kirim teks dan foto dari galeri (maksimal 5 MB).
-- Buyer dapat mengajukan penawaran harga. Seller dapat menerima atau menolaknya, dan harga yang diterima dipakai saat checkout (sama seperti web).
-- Error jaringan, sesi berakhir (token dicabut), dan halaman kosong ditampilkan di UI. Tanpa login, tab Chat menampilkan ajakan masuk dan tidak mengirim request.
+### Fitur
 
-Flutter memakai token dari `UserSession` modul User. `ChatApi` mengirim header
-`Authorization: Token <token>`, lalu JSON diubah menjadi model `Conversation` dan
-`ChatMessage`. Aturan chat (hanya peserta yang bisa membaca, buyer tidak bisa chat
-listing sendiri, hanya buyer yang bisa menawar, hanya seller yang bisa menjawab
-penawaran) dicek di backend lewat `chat/services.py` yang sama dengan web.
+- **Inbox:** daftar percakapan dengan avatar, nama lawan bicara, produk atau nomor pesanan, potongan pesan terakhir, dan waktu. Ada pencarian (nama, produk, nomor pesanan), filter **Semua / Belum dibaca**, serta badge jumlah pesan baru. Inbox diperbarui otomatis tiap 15 detik dan bisa ditarik untuk refresh.
+- **Memulai chat:** tombol **Chat Seller** di detail produk, tombol **Gaia Care** di inbox, dan tombol **Tanya Gaia Care** di detail pesanan. Chat yang sudah ada dipakai lagi, bukan dibuat ganda.
+- **Ruang chat:** kartu produk di bagian atas, pesan teks, foto, kartu produk, pesan sistem, dan status *Dibaca*. Pesan baru diambil tiap 4 detik sehingga balasan dari web ikut muncul.
+- **Kirim pesan:** teks (maksimal 2000 karakter) dan foto dari galeri (maksimal 5 MB).
+- **Penawaran harga:** buyer mengajukan harga lewat dialog. Seller menjawab dengan **Terima** atau **Tolak**. Harga yang diterima otomatis dipakai saat checkout, sama seperti di web.
+- **Keadaan khusus:** tanpa login, tab Chat menampilkan ajakan masuk dan tidak mengirim request. Error jaringan, chat kosong, listing yang sudah tidak dijual, dan sesi berakhir (token dicabut) ditampilkan di UI; sesi berakhir juga membersihkan login.
 
-### Endpoint Chat
+### Endpoint yang dipakai
 
-Semua path memakai awalan `/api/chat/` dan memerlukan login. User hanya dapat
-mengakses chat yang diikutinya; chat orang lain mengembalikan 404.
+Semua path memakai awalan `/api/chat/` dan memerlukan header `Authorization: Token <token>` dari modul User. Pengguna hanya dapat mengakses chat yang diikutinya; chat orang lain dijawab `404`.
 
-| Metode | Path | Fungsi |
+| Metode | Endpoint | Fungsi |
 | --- | --- | --- |
-| GET | `conversations/?q=&filter=unread` | Inbox, dengan pencarian dan filter belum dibaca. |
-| GET | `conversations/<id>/` | Detail satu chat, termasuk `role` (buyer/seller) dan `can_offer`. |
-| GET | `conversations/unread-count/` | Total pesan belum dibaca. |
-| POST | `conversations/start/` | Buka chat: `{"product_id": id}` dengan seller, `{"order_id": id}` dengan Gaia Care tentang pesanan, atau `{}` untuk bantuan Gaia Care. |
-| GET | `conversations/<id>/messages/?after=<id>` | Daftar pesan; pesan lawan bicara ditandai dibaca. |
-| POST | `conversations/<id>/messages/` | Kirim pesan: `text` (`body`), `image` (multipart `image`), `offer` (`offer_price`), atau `product` (`product`). |
-| POST | `conversations/<id>/offers/<message_id>/` | Seller menjawab penawaran dengan `{"action": "accept"}` atau `"decline"`. |
+| GET | `/api/chat/conversations/` | Inbox. Parameter opsional `q` (pencarian) dan `filter=unread`. |
+| GET | `/api/chat/conversations/<id>/` | Detail satu chat, termasuk `role` (`buyer`/`seller`), `can_offer`, dan `order_number`. |
+| GET | `/api/chat/conversations/unread-count/` | Total pesan belum dibaca. |
+| POST | `/api/chat/conversations/start/` | Buka chat: `{"product_id": id}` dengan seller, `{"order_id": id}` dengan Gaia Care tentang pesanan, atau `{}` untuk bantuan Gaia Care. |
+| GET | `/api/chat/conversations/<id>/messages/` | Daftar pesan (opsional `?after=<id>`). Pesan lawan bicara ditandai dibaca. |
+| POST | `/api/chat/conversations/<id>/messages/` | Kirim pesan `text` (`body`), `image` (multipart `image`), `offer` (`offer_price`), atau `product` (`product`). |
+| POST | `/api/chat/conversations/<id>/offers/<message_id>/` | Seller menjawab penawaran dengan `{"action": "accept"}` atau `{"action": "decline"}`. |
 
-Default URL: `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/chat/`. Untuk server lokal:
+Contoh respons satu baris inbox (nilai hanya contoh):
+
+```json
+{
+  "id": 5,
+  "kind": "product",
+  "title": "Studio Terra",
+  "initials": "ST",
+  "preview": "Halo, masih ada kok",
+  "last_at": "2026-12-08T10:00:00+07:00",
+  "unread": 1,
+  "role": "buyer",
+  "can_offer": true,
+  "order_number": null,
+  "product": {"id": 3, "title": "The Everyday Tote", "price": 289000, "image": "https://.../media/products/...jpg"}
+}
+```
+
+Aturan chat (hanya peserta yang bisa membaca, buyer tidak bisa chat listing sendiri, hanya buyer yang bisa menawar, hanya seller yang bisa menjawab penawaran) dicek di backend lewat `chat/services.py`, file yang sama dengan yang dipakai halaman web. Kode API ada di repositori Gaia: `chat/serializers.py`, `chat/api_views.py`, dan `chat/api_urls.py` ([Gaia PR #44](https://github.com/Gaia-sustainable-curated-thrift/Gaia/pull/44)).
+
+### Arsitektur modul Chat
+
+```mermaid
+flowchart TD
+    Page["Halaman (presentation/pages)<br/>ChatPage, ChatRoomPage, ChatStartButton"] --> UC["Use case chat<br/>(GetConversations, GetMessages, SendTextMessage,<br/>SendOffer, SendImage, RespondToOffer, StartConversation)"]
+    Page --> Session["UserSession / UserScope<br/>(token login dari modul User)"]
+    UC --> Repo["ChatRepository<br/>(interface, domain)"]
+    Repo --> Api["ChatApi + ChatMapper<br/>(HTTP + JSON ke entitas)"]
+    Api --> Backend[("Django REST API /api/chat/")]
+```
+
+| Lapisan | File (di `lib/features/chat/`) | Tugas |
+| --- | --- | --- |
+| Presentation: halaman | `presentation/pages/chat_page.dart` (inbox), `presentation/pages/chat_room_page.dart` (ruang chat, dialog penawaran, `MessageBubble`, `ChatStartButton`) | Menampilkan chat, menerima aksi pengguna, polling pesan baru |
+| Domain: use case | `domain/usecases/chat_usecases.dart` | Satu kemampuan = satu kelas kecil yang dipanggil halaman |
+| Domain: kontrak dan entitas | `domain/repositories/chat_repository.dart`, `domain/entities/chat.dart` (`Conversation`, `ChatMessage`, `ChatProduct`) | Interface yang dipakai UI tanpa tahu soal HTTP, dan entitas data murni |
+| Data | `data/chat_api.dart`, `data/chat_mapper.dart` | Request HTTP dengan token, penanganan error, dan penerjemah JSON |
+
+Keputusan desain utama:
+
+- **Polling, bukan WebSocket.** Backend web memakai polling, jadi aplikasi mengikuti cara yang sama: ruang chat mengambil pesan tiap 4 detik dan inbox tiap 15 detik. Timer dihentikan saat halaman ditutup.
+- **Aturan bisnis di satu tempat.** API mobile memanggil `chat/services.py` yang sama dengan web, sehingga aturan offer, hak akses, dan Gaia Care tidak ditulis dua kali.
+- **Peran ditentukan server.** Field `role` dan `can_offer` dari server menentukan tombol yang muncul (ajukan penawaran untuk buyer, Terima/Tolak untuk seller), bukan tebakan di klien.
+- **Sesi berakhir ditangani terpusat.** Jawaban `401` mengubah `ChatApiException.sessionExpired` menjadi `true`, lalu halaman membersihkan `UserSession` dan pengguna diminta masuk lagi.
+- **Daftar pesan dari bawah.** `ListView` dibalik (`reverse: true`) supaya pesan terbaru selalu terlihat tanpa harus menggulung manual.
+
+### Konfigurasi
+
+Lihat tabel `--dart-define` di [Cara menjalankan](#cara-menjalankan). Modul ini memakai `GAIA_CHAT_API_URL` (bawaan `https://danar-iqbal-gaia.pws.cs.ui.ac.id/api/chat/`). Untuk backend lokal di emulator Android:
 
 ```bash
 flutter run --dart-define=GAIA_CHAT_API_URL=http://10.0.2.2:8000/api/chat/
 ```
 
-### Pengujian
+Akun **Gaia Care** dibuat otomatis oleh backend dengan username `gaiacare` (staff). Agar ada yang bisa membalas chat bantuan, admin perlu mengatur password akun tersebut lewat Django admin.
 
-Backend: `python manage.py test chat` (tes API ada di `chat/test_api.py`).
-Flutter: `flutter test test/features/chat` menguji inbox, kirim pesan dengan token,
-penawaran buyer, jawaban seller, sesi berakhir, dan tombol Chat Seller untuk guest.
+### Pengujian modul Chat
+
+```bash
+# Flutter
+flutter test test/features/chat
+
+# Backend (di repositori Gaia)
+python manage.py test chat
+```
+
+Tes Flutter (6 tes) memakai backend tiruan di memori lewat `MockClient`, sehingga lapisan HTTP ikut diuji. Cakupannya: tamu melihat ajakan masuk tanpa request, inbox membuka chat dan mengirim pesan dengan header token, buyer mengajukan penawaran, seller menerima penawaran, token kedaluwarsa membersihkan sesi, dan tombol Chat Seller meminta tamu untuk masuk.
+
+Tes backend (13 tes di `chat/test_api.py`) mencakup: tamu ditolak, inbox hanya berisi chat milik sendiri, pencarian dan filter belum dibaca, pesan ditandai dibaca, kirim teks dan foto, validasi penawaran, jawaban seller atas penawaran, chat pesanan hanya untuk pemilik pesanan, `unread-count`, serta login dengan token.
+
+Pengujian manual dilakukan lewat Flutter Web dengan backend PWS: memulai chat dari detail produk, mengirim teks dan foto, mengajukan penawaran, lalu memeriksa bahwa pesan dan status penawaran yang sama muncul di halaman chat website.
 
 ## Modul Transaksi
 
@@ -686,6 +736,16 @@ OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode 
 | Tujuan penggunaan | Membantu merapikan arsitektur Product dan Bag menjadi clean architecture (entitas murni, mapper, repository, use case), menambah animasi dan transisi halaman, memasang go_router, menambah filter, pencarian, dan pagination di API Product Django (rate limit dan error JSON), menulis tes, serta menyusun README dan dokumentasi. Untuk modul teman (Chat, Review, Transaksi, User), AI hanya dipakai memindahkan file, memisahkan mapper dan use case, dan memperbarui import, tanpa mengubah logika bisnis, dengan sepengetahuan tim. |
 | Keterbatasan AI yang ditemui | AI hanya bisa menguji lewat tes otomatis dan Flutter Web di browser. Alur di APK Android tidak bisa dicoba AI karena tidak ada Android SDK di komputer. |
 | Perbaikan dan keputusan manual | Saya yang menentukan cakupan, lalu memperluas ke seluruh aplikasi, memberi referensi desain Figma, menulis kode basicnya serta perubahan yang masih mungkin, membaca ulang hasilnya, dan menjalankan commit, push, serta PR. |
+
+### I Gede Devadatta A.D. - Modul Chat / Messaging
+
+| Pertanyaan | Catatan modul Chat |
+| --- | --- |
+| Alat AI yang digunakan | Claude Code (Anthropic), dipakai langsung di repo `gaia-mobile` dan backend `Gaia`. |
+| Strategi prompt | Saya memberi konteks repo web dan mobile, ketentuan checkpoint, serta modul Chat versi website sebagai acuan. Pekerjaan dibatasi ke modul Chat, lalu revisi saya sampaikan lewat tangkapan layar dan pesan error. Hasilnya saya cek dengan `flutter analyze`, `flutter test`, tes Django, dan uji manual di browser sebelum di-commit. |
+| Tujuan penggunaan | Membantu proses pembuatan dan perancangan desain fitur Chat: merancang endpoint DRF `/api/chat/` dari logika chat web yang sudah ada, merancang alur dan tampilan inbox serta ruang chat (penawaran harga, kirim foto, Gaia Care), menyambungkan token login modul User, menulis tes, serta menyusun dokumentasi README. |
+| Keterbatasan AI yang ditemui | AI hanya bisa menguji lewat tes otomatis dan Flutter Web di browser, karena tidak ada emulator Android di komputer. Alur dengan dua akun (buyer dan seller) serta balasan Gaia Care tetap perlu dicoba manual. |
+| Perbaikan dan keputusan manual | Saya yang menentukan cakupan dan fitur yang dibawa dari web, mencoba alur chat di aplikasi dan website, memutuskan perubahan mana yang di-commit, serta membuat dan me-merge PR. |
 
 [Cuplikan log percakapan modul User](docs/ai-disclosure-user-log.md)
 
