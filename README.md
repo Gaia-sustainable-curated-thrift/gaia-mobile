@@ -665,7 +665,7 @@ _Bagian ini akan dilengkapi. (placeholder)_ Kerangka yang akan diisi:
 
 Catatan yang sudah ada sebelumnya:
 
-OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode ditinjau serta diuji oleh pengembang; keputusan desain dan integrasi menjadi tanggung jawab tim. Catatan penggunaan AI khusus modul Review ada di bagian [Modul Review & Rating](#modul-review--rating).
+OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode ditinjau serta diuji oleh pengembang; keputusan desain dan integrasi menjadi tanggung jawab tim.
 
 ### Danar Iqbal Abi Zaidan Suharso - Modul User / Authentication
 
@@ -679,14 +679,6 @@ OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode 
 
 [Cuplikan log percakapan modul User](docs/ai-disclosure-user-log.md)
 
-### Bukti visual penggunaan AI umum proyek
-
-- [Analisis requirement CI dan release](docs/screenshots/ai/04-ci-requirement-analysis.png)
-- [Panduan build APK](docs/screenshots/ai/03-build-apk-guidance.png)
-- [Checklist publikasi APK](docs/screenshots/ai/02-release-checklist.png)
-- [Panduan link GitHub Release](docs/screenshots/ai/01-release-guidance.png)
-- [Pembahasan akses Django Admin](docs/screenshots/ai/06-backend-admin-login.png)
-
 ### Keisha Janice Maulina Napitupulu - Modul Review & Rating
 
 | Pertanyaan | Catatan modul Review |
@@ -698,3 +690,11 @@ OpenAI ChatGPT digunakan untuk membantu implementasi awal dan dokumentasi. Kode 
 | Perbaikan dan keputusan manual | Saya menyesuaikan kode dengan backend terbaru, menjalankan 95 tes dan analyzer, menguji alur secara manual, meninjau diff, serta menentukan commit, PR, merge, tag, dan release yang dipakai. |
 
 [Cuplikan log percakapan modul Review](docs/ai-disclosure-review-log.md)
+
+### Bukti visual penggunaan AI pada modul Review & Rating
+
+- [Analisis requirement CI dan release](docs/screenshots/ai/04-ci-requirement-analysis.png)
+- [Panduan build APK](docs/screenshots/ai/03-build-apk-guidance.png)
+- [Checklist publikasi APK](docs/screenshots/ai/02-release-checklist.png)
+- [Panduan link GitHub Release](docs/screenshots/ai/01-release-guidance.png)
+- [Pembahasan akses Django Admin](docs/screenshots/ai/06-backend-admin-login.png)
