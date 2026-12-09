@@ -415,4 +415,22 @@ void main() {
     expect(session.user, isNull);
     expect(find.text('Tulis review'), findsNothing);
   });
+
+  testWidgets(
+    'expired mobile session clears login and returns to public reviews',
+    (tester) async {
+      final session = await openReviews(
+        tester,
+        signedIn: true,
+        handler: (request) async => request.headers.containsKey('Authorization')
+            ? json({'detail': 'Sesi berakhir. Silakan masuk lagi.'}, 403)
+            : defaults(request),
+      );
+      expect(session.api.token, isNull);
+      expect(session.user, isNull);
+      expect(find.text('Tulis review'), findsNothing);
+      expect(find.text('Pengiriman rapi'), findsOneWidget);
+      expect(find.textContaining('Masuk melalui menu Account'), findsOneWidget);
+    },
+  );
 }

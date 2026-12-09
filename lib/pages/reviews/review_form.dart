@@ -123,7 +123,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
             children: [
               if (!_sameSession) ...[
                 const Text(
-                  'Sesi berubah atau berakhir. Masuk kembali melalui tab Akun.',
+                  'Sesi berubah atau berakhir. Masuk kembali melalui menu Account.',
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
@@ -156,7 +156,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                 if (widget.review == null && _orders.isEmpty) ...[
                   if (!_loading && _error == null)
                     const Text(
-                      'Belum ada pesanan yang bisa direview. Cek pesanan selesai di tab Transaksi.',
+                      'Belum ada pesanan yang bisa direview. Cek pesanan selesai melalui Account → Transaksi.',
                     ),
                   TextButton(
                     onPressed: _loading ? null : _loadOrders,
