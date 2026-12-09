@@ -85,6 +85,99 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
     if (mounted) _searchController.clear();
   }
 
+  /// Daftar produk untuk tab yang dipilih: disusun, disaring, lalu ditampilkan.
+  Widget _collectionBody(
+    BuildContext context,
+    ProductCatalogController catalog,
+  ) {
+    final all = [...catalog.products];
+    all.sort((a, b) {
+      final time = (b.createdAt ?? DateTime(1970)).compareTo(
+        a.createdAt ?? DateTime(1970),
+      );
+      return time != 0 ? time : b.id.compareTo(a.id);
+    });
+    if (widget.department != null &&
+        all.isNotEmpty &&
+        all.every((p) => p.department == null || p.department!.isEmpty)) {
+      return const Text(
+        'Kategori Women dan Men belum tersedia dari server. Produk tidak dapat dipisahkan dengan akurat.',
+      );
+    }
+    final collection = widget.department == null
+        ? all
+        : all
+              .where(
+                (p) =>
+                    p.department?.toLowerCase() ==
+                        widget.department!.toLowerCase() &&
+                    p.categoryName.toLowerCase() ==
+                        categories[_selected].toLowerCase(),
+              )
+              .toList();
+    final products = collection
+        .where(
+          (product) =>
+              (_filters.minimum == null ||
+                  product.price >= _filters.minimum!) &&
+              (_filters.maximum == null ||
+                  product.price <= _filters.maximum!) &&
+              (_filters.conditions.isEmpty ||
+                  _filters.conditions.contains(
+                    product.condition.toLowerCase(),
+                  )),
+        )
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (catalog.offline)
+          ListTile(
+            leading: const Icon(Icons.cloud_off_outlined),
+            title: const Text('Offline · Showing last saved catalog'),
+            trailing: TextButton(
+              onPressed: _reload,
+              child: const Text('Retry'),
+            ),
+          ),
+        if (products.isEmpty)
+          const Text('Belum ada produk untuk kategori ini.')
+        else
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: gaiaProductGridDelegate(),
+            itemCount: products.length,
+            itemBuilder: (context, index) {
+              final product = products[index];
+              final price = formatThousands(product.price);
+              Future<void> openDetail() async {
+                final changed = await Navigator.push<bool>(
+                  context,
+                  gaiaPageRoute(
+                    (_) => ProductDetailPage(product: product, api: widget.api),
+                  ),
+                );
+                if (mounted && changed == true) {
+                  _reload();
+                }
+              }
+
+              return GaiaProductCard(
+                title: product.title,
+                subtitle: conditionLabel(product.condition),
+                price: 'Rp$price',
+                imageUrl: product.imageUrl,
+                onTap: openDetail,
+                actionLabel: 'Add to bag',
+                action: BagToggleButton(product: product),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Theme(
     data: Theme.of(context).copyWith(
@@ -94,163 +187,70 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
     child: Scaffold(
       backgroundColor: GaiaColors.greenLight,
       body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: GaiaNavBar(
-                onBack: () => Navigator.pop(context),
-                onSearch: () {},
-                searchController: _searchController,
-                onSearchSubmitted: _openSearch,
-                onWishlist: widget.onWishlist,
-                onBag: widget.onBag,
-              ),
+        child: Column(
+          children: [
+            GaiaNavBar(
+              onBack: () => Navigator.pop(context),
+              onSearch: () {},
+              searchController: _searchController,
+              onSearchSubmitted: _openSearch,
+              onWishlist: widget.onWishlist,
+              onBag: widget.onBag,
             ),
-            SliverToBoxAdapter(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 32, 16, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(widget.title, style: GaiaText.heading),
-                        if (widget.department != null) ...[
-                          const SizedBox(height: 24),
-                          GaiaTabs(
-                            labels: categories.map(categoryLabel).toList(),
-                            selected: _selected,
-                            onChanged: (index) =>
-                                setState(() => _selected = index),
-                          ),
-                        ],
-                        const SizedBox(height: 24),
-                        GaiaPriceConditionFilter(
-                          onChanged: (filters) =>
-                              setState(() => _filters = filters),
-                        ),
-                        const SizedBox(height: 24),
-                        ProductCatalogView(
-                          controller: _catalog,
-                          builder: (context, catalog) {
-                            final all = [...catalog.products];
-                            all.sort((a, b) {
-                              final time = (b.createdAt ?? DateTime(1970))
-                                  .compareTo(a.createdAt ?? DateTime(1970));
-                              return time != 0 ? time : b.id.compareTo(a.id);
-                            });
-                            if (widget.department != null &&
-                                all.isNotEmpty &&
-                                all.every(
-                                  (p) =>
-                                      p.department == null ||
-                                      p.department!.isEmpty,
-                                )) {
-                              return const Text(
-                                'Kategori Women dan Men belum tersedia dari server. Produk tidak dapat dipisahkan dengan akurat.',
-                              );
-                            }
-                            final collection = widget.department == null
-                                ? all
-                                : all
-                                      .where(
-                                        (p) =>
-                                            p.department?.toLowerCase() ==
-                                                widget.department!
-                                                    .toLowerCase() &&
-                                            p.categoryName.toLowerCase() ==
-                                                categories[_selected]
-                                                    .toLowerCase(),
-                                      )
-                                      .toList();
-                            final products = collection
-                                .where(
-                                  (product) =>
-                                      (_filters.minimum == null ||
-                                          product.price >= _filters.minimum!) &&
-                                      (_filters.maximum == null ||
-                                          product.price <= _filters.maximum!) &&
-                                      (_filters.conditions.isEmpty ||
-                                          _filters.conditions.contains(
-                                            product.condition.toLowerCase(),
-                                          )),
-                                )
-                                .toList();
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (catalog.offline)
-                                  ListTile(
-                                    leading: const Icon(
-                                      Icons.cloud_off_outlined,
-                                    ),
-                                    title: const Text(
-                                      'Offline · Showing last saved catalog',
-                                    ),
-                                    trailing: TextButton(
-                                      onPressed: _reload,
-                                      child: const Text('Retry'),
-                                    ),
-                                  ),
-                                if (products.isEmpty)
-                                  const Text(
-                                    'Belum ada produk untuk kategori ini.',
-                                  )
-                                else
-                                  GridView.builder(
-                                    shrinkWrap: true,
-                                    physics:
-                                        const NeverScrollableScrollPhysics(),
-                                    gridDelegate: gaiaProductGridDelegate(),
-                                    itemCount: products.length,
-                                    itemBuilder: (context, index) {
-                                      final product = products[index];
-                                      final price = formatThousands(
-                                        product.price,
-                                      );
-                                      Future<void> openDetail() async {
-                                        final changed =
-                                            await Navigator.push<bool>(
-                                              context,
-                                              gaiaPageRoute(
-                                                (_) => ProductDetailPage(
-                                                  product: product,
-                                                  api: widget.api,
-                                                ),
-                                              ),
-                                            );
-                                        if (mounted && changed == true) {
-                                          _reload();
-                                        }
-                                      }
-
-                                      return GaiaProductCard(
-                                        title: product.title,
-                                        subtitle: conditionLabel(
-                                          product.condition,
-                                        ),
-                                        price: 'Rp$price',
-                                        imageUrl: product.imageUrl,
-                                        onTap: openDetail,
-                                        actionLabel: 'Add to bag',
-                                        onAdd: () =>
-                                            addProductToBag(context, product),
-                                        inBag: isInBag(context, product),
-                                        onOpenBag: () =>
-                                            openShoppingBag(context),
-                                      );
-                                    },
-                                  ),
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 800),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 32, 16, 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(widget.title, style: GaiaText.heading),
+                              if (widget.department != null) ...[
+                                const SizedBox(height: 24),
+                                GaiaTabs(
+                                  labels: categories
+                                      .map(categoryLabel)
+                                      .toList(),
+                                  selected: _selected,
+                                  onChanged: (index) =>
+                                      setState(() => _selected = index),
+                                ),
                               ],
-                            );
-                          },
+                              const SizedBox(height: 24),
+                              GaiaPriceConditionFilter(
+                                onChanged: (filters) =>
+                                    setState(() => _filters = filters),
+                              ),
+                              const SizedBox(height: 24),
+                              ProductCatalogView(
+                                controller: _catalog,
+                                builder: (context, catalog) => AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 240),
+                                  // Daftar lama dan baru sama-sama rata atas
+                                  // selama berganti.
+                                  layoutBuilder: (current, previous) => Stack(
+                                    alignment: Alignment.topCenter,
+                                    children: [...previous, ?current],
+                                  ),
+                                  child: KeyedSubtree(
+                                    key: ValueKey(_selected),
+                                    child: _collectionBody(context, catalog),
+                                  ),
+                                ),
+                              ),
+                              const GaiaBottomScrollSpace(),
+                            ],
+                          ),
                         ),
-                        const GaiaBottomScrollSpace(),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
           ],

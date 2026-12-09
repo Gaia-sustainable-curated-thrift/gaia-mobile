@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design_system/gaia_design.dart';
 import '../services/product_catalog_controller.dart';
 
 /// Menampilkan spinner, pesan gagal + tombol coba lagi, atau isinya,
@@ -19,7 +20,7 @@ class ProductCatalogView extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) => switch (controller.status) {
-      CatalogStatus.loading => const Center(child: CircularProgressIndicator()),
+      CatalogStatus.loading => const GaiaLoading(),
       CatalogStatus.error => Column(
         children: [
           const Text('Produk belum bisa dimuat.'),

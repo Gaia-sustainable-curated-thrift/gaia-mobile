@@ -37,7 +37,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   @override
   void initState() {
     super.initState();
-    _recommendations = _repository.fetchNewest(limit: 3);
+    _recommendations = _repository.fetchNewest(limit: AlsoSeeSection.count + 1);
     _details = _repository.fetchProduct(widget.product.id);
   }
 
@@ -134,7 +134,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     return Scaffold(
       backgroundColor: GaiaColors.greenLight,
       body: SafeArea(
-        child: ListView(
+        child: Column(
           children: [
             GaiaNavBar(
               onBack: () => Navigator.pop(context),
@@ -150,13 +150,19 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       onSaved: _reloadDetails,
                     ),
             ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
-                  child: _content(product, isOwner, token),
-                ),
+            Expanded(
+              child: ListView(
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1100),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
+                        child: _content(product, isOwner, token),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

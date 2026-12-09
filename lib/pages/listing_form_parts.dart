@@ -66,16 +66,17 @@ class ListingStepHeader extends StatelessWidget {
       for (var i = 0; i < steps.length; i++) ...[
         if (i > 0)
           SizedBox(
-            width: 12,
+            width: 10,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
               height: 2,
               color: i <= current ? GaiaColors.green : GaiaColors.greenActive,
             ),
           ),
-        // Flexible + scaleDown supaya tetap satu baris di HP sempit atau
-        // saat ukuran teks sistem dibesarkan.
-        Flexible(child: _pill(i)),
+        // Tiap langkah berbagi lebar sama rata, jadi header memenuhi layar.
+        // FittedBox menjaga teks tetap satu baris di HP sempit atau saat
+        // ukuran teks sistem dibesarkan.
+        Expanded(child: _pill(i)),
       ],
     ],
   );
@@ -96,6 +97,7 @@ class ListingStepHeader extends StatelessWidget {
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
         child: Text(
           '${i + 1}. ${steps[i]}',
           style: GaiaText.button.copyWith(
@@ -281,7 +283,7 @@ class CategoryPicker extends StatelessWidget {
     future: categories,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Center(child: CircularProgressIndicator());
+        return const GaiaLoading();
       }
       if (snapshot.hasError) {
         return Column(

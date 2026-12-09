@@ -5,7 +5,6 @@ import 'pages/chat_page.dart';
 import 'pages/account_page.dart';
 import 'pages/product_listing_page.dart';
 import 'design_system/gaia_design.dart';
-import 'design_system/gaia_motion.dart';
 import 'services/user_session.dart';
 import 'services/bag_service.dart';
 import 'pages/bag_actions.dart';
@@ -27,12 +26,13 @@ class _MyAppState extends State<MyApp> {
   late final BagService _bag = BagService(_session);
   final _navigatorKey = GlobalKey<NavigatorState>();
   final ValueNotifier<int> _selected = ValueNotifier(0);
-  final _listingKey = GlobalKey<ProductListingPageState>();
+  final _homeScroll = ScrollController();
 
   @override
   void dispose() {
     _bag.dispose();
     _session.dispose();
+    _homeScroll.dispose();
     _selected.dispose();
     super.dispose();
   }
@@ -56,6 +56,7 @@ class _MyAppState extends State<MyApp> {
               valueListenable: _selected,
               builder: (context, selected, _) => GaiaBottomNavigation(
                 selected: selected,
+                bagCount: BagScope.maybeOf(context)?.count ?? 0,
                 onTap: (index) async {
                   final navigator = _navigatorKey.currentState;
                   if (navigator == null) return;
@@ -65,8 +66,23 @@ class _MyAppState extends State<MyApp> {
                   }
                   if (_selected.value == 2 && index != 2) {
                     final leave =
-                        await _listingKey.currentState?.confirmLeave() ?? true;
+                        await ProductListingPageState.current?.confirmLeave() ??
+                        true;
                     if (!leave || !mounted) return;
+                  }
+                  // Home ditekan saat sudah di Home (tanpa halaman lain di atasnya):
+                  // gulung ke paling atas.
+                  if (index == 0 &&
+                      _selected.value == 0 &&
+                      !navigator.canPop()) {
+                    if (_homeScroll.hasClients) {
+                      _homeScroll.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 450),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                    return;
                   }
                   navigator.popUntil((route) => route.isFirst);
                   _selected.value = index;
@@ -74,7 +90,7 @@ class _MyAppState extends State<MyApp> {
               ),
             ),
           ),
-          home: MainPage(selected: _selected, listingKey: _listingKey),
+          home: MainPage(selected: _selected, homeScroll: _homeScroll),
         ),
       ),
     );
@@ -82,46 +98,126 @@ class _MyAppState extends State<MyApp> {
 }
 
 class MainPage extends StatefulWidget {
-  const MainPage({super.key, required this.selected, required this.listingKey});
+  const MainPage({super.key, required this.selected, required this.homeScroll});
   final ValueNotifier<int> selected;
-  final GlobalKey<ProductListingPageState> listingKey;
+  final ScrollController homeScroll;
 
   @override
   State<MainPage> createState() => _MainPageState();
 }
 
 class _MainPageState extends State<MainPage> {
+  static const _duration = Duration(milliseconds: 280);
+
+  // Home dibuat sekali dan tetap hidup di belakang tab lain, jadi kembali ke
+  // Home tidak memuat ulang produk (tidak ada spinner lagi).
+  // RepaintBoundary: saat tab bergeser di atasnya, Home tidak digambar ulang.
+  late final Widget _home = RepaintBoundary(
+    child: ProductHomePage(
+      onWishlist: () => widget.selected.value = 4,
+      onBag: () => openShoppingBag(context),
+      scrollController: widget.homeScroll,
+    ),
+  );
+
+  // Arah geser: +1 kalau pindah ke tab bernomor lebih besar (masuk dari
+  // kanan), -1 kalau ke yang lebih kecil (masuk dari kiri).
+  int _direction = 1;
+  int _lastSelected = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.selected.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    final now = widget.selected.value;
+    _direction = now >= _lastSelected ? 1 : -1;
+    _lastSelected = now;
+  }
+
+  @override
+  void dispose() {
+    widget.selected.removeListener(_onTabChanged);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: widget.selected,
-    // Key berbeda per tab: tiap pindah tab, isinya muncul dengan fade pelan
-    // (termasuk AppBar-nya), tidak langsung berganti.
-    builder: (context, selected, _) => GaiaFadeIn(
-      key: ValueKey(selected),
-      child: Scaffold(
-        appBar: selected == 1 || selected == 4
-            ? AppBar(
-                leading: IconButton(
-                  tooltip: 'Back',
-                  onPressed: () => widget.selected.value = 0,
-                  icon: const Icon(Icons.arrow_back),
-                ),
-                title: Text(selected == 1 ? 'Chat GAIA' : 'Akun GAIA'),
-              )
-            : null,
-        body: switch (selected) {
-          1 => const ChatPage(),
-          2 => ProductListingPage(
-            key: widget.listingKey,
-            onBack: () => widget.selected.value = 0,
-          ),
-          4 => const AccountPage(),
-          _ => ProductHomePage(
-            onWishlist: () => widget.selected.value = 4,
-            onBag: () => openShoppingBag(context),
-          ),
-        },
-      ),
+    builder: (context, selected, _) {
+      final onHome = selected == 0;
+      return Scaffold(
+        body: Stack(
+          children: [
+            // Home diam di bawah. Tab lain menggeser menutupinya, atau
+            // bergeser pergi dan menampakkannya lagi.
+            IgnorePointer(
+              ignoring: !onHome,
+              child: TickerMode(enabled: onHome, child: _home),
+            ),
+            // Hanya transformasi (geser), tanpa transparansi: tidak ada
+            // bayangan ganda dan tidak butuh buffer gambar tambahan.
+            AnimatedSwitcher(
+              duration: _duration,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (current, previous) => Stack(
+                fit: StackFit.expand,
+                children: [...previous, ?current],
+              ),
+              transitionBuilder: _slide(_direction),
+              child: onHome
+                  ? const SizedBox.shrink(key: ValueKey('home'))
+                  : KeyedSubtree(
+                      key: ValueKey(selected),
+                      child: _otherTab(context, selected),
+                    ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  AnimatedSwitcherTransitionBuilder _slide(int direction) =>
+      (child, animation) => SlideTransition(
+        position: Tween(
+          begin: Offset(0.3 * direction, 0),
+          end: Offset.zero,
+        ).animate(animation),
+        child: child,
+      );
+
+  /// Isi tab selain Home. Dibuat opaque supaya tidak tembus ke Home selama
+  /// crossfade. AppBar ikut di dalam isi tab (bukan di Scaffold), jadi tidak
+  /// ada loncatan layout saat tab berganti.
+  Widget _otherTab(BuildContext context, int selected) => RepaintBoundary(
+    child: ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: switch (selected) {
+        1 => _withAppBar(context, 'Chat GAIA', const ChatPage()),
+        2 => ProductListingPage(onBack: () => widget.selected.value = 0),
+        _ => _withAppBar(context, 'Akun GAIA', const AccountPage()),
+      },
     ),
+  );
+
+  Widget _withAppBar(BuildContext context, String title, Widget page) => Column(
+    children: [
+      SizedBox(
+        height: kToolbarHeight + MediaQuery.paddingOf(context).top,
+        child: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            onPressed: () => widget.selected.value = 0,
+            icon: const Icon(Icons.arrow_back),
+          ),
+          title: Text(title),
+        ),
+      ),
+      Expanded(child: page),
+    ],
   );
 }

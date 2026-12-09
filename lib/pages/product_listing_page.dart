@@ -25,6 +25,11 @@ class ProductListingPage extends StatefulWidget {
 }
 
 class ProductListingPageState extends State<ProductListingPage> {
+  /// Halaman listing yang sedang aktif. main.dart memakainya untuk bertanya
+  /// "yakin keluar?" sebelum pindah tab, tanpa GlobalKey (yang bisa bentrok
+  /// saat animasi pindah tab masih berjalan).
+  static ProductListingPageState? current;
+
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _price = TextEditingController();
@@ -65,6 +70,7 @@ class ProductListingPageState extends State<ProductListingPage> {
   @override
   void initState() {
     super.initState();
+    current = this;
     _api = widget.api ?? ProductApi();
     final product = widget.product;
     if (product != null) {
@@ -89,6 +95,7 @@ class ProductListingPageState extends State<ProductListingPage> {
 
   @override
   void dispose() {
+    if (identical(current, this)) current = null;
     _title.dispose();
     _price.dispose();
     _search.dispose();
@@ -203,11 +210,7 @@ class ProductListingPageState extends State<ProductListingPage> {
             constraints: const BoxConstraints(maxWidth: 800),
             child: Form(
               key: _form,
-              child: ListView(
-                padding: EdgeInsets.zero,
-                // Dragging the form closes the keyboard so it never hides a field.
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
+              child: Column(
                 children: [
                   GaiaNavBar(
                     onBack: _goBack,
@@ -232,52 +235,63 @@ class ProductListingPageState extends State<ProductListingPage> {
                       if (mounted) _search.clear();
                     },
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      // Dragging the form closes the keyboard so it never hides a field.
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       children: [
-                        Text(
-                          _editing ? 'Edit listing' : 'List an item',
-                          style: GaiaText.heading.copyWith(
-                            color: GaiaColors.green,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        ListingStepHeader(steps: _steps, current: _step),
-                        const SizedBox(height: 16),
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 250),
-                          alignment: Alignment.topCenter,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 250),
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: SlideTransition(
-                                    position: Tween(
-                                      begin: const Offset(.06, 0),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: child,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                _editing ? 'Edit listing' : 'List an item',
+                                style: GaiaText.heading.copyWith(
+                                  color: GaiaColors.green,
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              ListingStepHeader(steps: _steps, current: _step),
+                              const SizedBox(height: 16),
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 250),
+                                alignment: Alignment.topCenter,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 250),
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                        opacity: animation,
+                                        child: SlideTransition(
+                                          position: Tween(
+                                            begin: const Offset(.06, 0),
+                                            end: Offset.zero,
+                                          ).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: KeyedSubtree(
+                                    key: ValueKey(_steps[_step]),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: switch (_steps[_step]) {
+                                        'Photos' => _photosStep(),
+                                        'Details' => _detailsStep(),
+                                        _ => _reviewStep(),
+                                      },
+                                    ),
                                   ),
                                 ),
-                            child: KeyedSubtree(
-                              key: ValueKey(_steps[_step]),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: switch (_steps[_step]) {
-                                  'Photos' => _photosStep(),
-                                  'Details' => _detailsStep(),
-                                  _ => _reviewStep(),
-                                },
                               ),
-                            ),
+                              const SizedBox(height: 24),
+                              _stepButtons(),
+                              const GaiaBottomScrollSpace(),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        _stepButtons(),
-                        const GaiaBottomScrollSpace(),
                       ],
                     ),
                   ),

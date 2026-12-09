@@ -111,12 +111,7 @@ class ProductSummary extends StatelessWidget {
   ];
 
   List<Widget> _buyerActions(BuildContext context) => [
-    GaiaAddButton(
-      leadingIcon: Icons.shopping_bag_outlined,
-      onAdd: () => addProductToBag(context, product),
-      inBag: isInBag(context, product),
-      onOpenBag: () => openShoppingBag(context),
-    ),
+    BagToggleButton(product: product, leadingIcon: Icons.shopping_bag_outlined),
     const SizedBox(height: 8),
     SaveProductButton(productId: product.id, fullWidth: true, onSaved: onSaved),
     const SizedBox(height: 4),
@@ -247,8 +242,11 @@ class SellerCard extends StatelessWidget {
   );
 }
 
-/// Dua produk lain di bagian bawah. [onOpen] dipanggil saat kartu ditekan.
+/// Produk lain di bagian bawah. [onOpen] dipanggil saat kartu ditekan.
 class AlsoSeeSection extends StatelessWidget {
+  /// Jumlah produk yang ditampilkan.
+  static const count = 6;
+
   const AlsoSeeSection({
     super.key,
     required this.recommendations,
@@ -273,7 +271,7 @@ class AlsoSeeSection extends StatelessWidget {
           // Produk yang sedang dibuka tidak ikut direkomendasikan.
           final others = snapshot.data!
               .where((p) => p.id != currentId)
-              .take(2)
+              .take(count)
               .toList();
           return GridView.builder(
             shrinkWrap: true,
@@ -289,9 +287,7 @@ class AlsoSeeSection extends StatelessWidget {
                 imageUrl: other.imageUrl,
                 onTap: () => onOpen(other),
                 actionLabel: 'Add to bag',
-                onAdd: () => addProductToBag(context, other),
-                inBag: isInBag(context, other),
-                onOpenBag: () => openShoppingBag(context),
+                action: BagToggleButton(product: other),
               );
             },
           );

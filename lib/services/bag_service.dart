@@ -28,6 +28,9 @@ class BagService extends ChangeNotifier {
 
   bool contains(int productId) => _bagIds.contains(productId);
 
+  /// Jumlah barang di bag (untuk badge).
+  int get count => _bagIds.length;
+
   // Bag tamu disimpan di perangkat, jadi bisa langsung dibaca saat app dibuka.
   Future<void> _loadGuestIds() async {
     if (session.api.token != null) return;
@@ -190,6 +193,8 @@ class BagService extends ChangeNotifier {
     // Sudah ada di bag (atau sedang ditambahkan): tidak perlu dua kali.
     // Tiap listing hanya satu barang, jadi jumlahnya tidak bisa bertambah.
     if (!_bagIds.add(product.id)) return;
+    // Tombol langsung berubah jadi "In bag" tanpa nunggu server.
+    if (!_disposed) notifyListeners();
     try {
       await _serial(() async {
         final token = session.api.token;
@@ -209,23 +214,34 @@ class BagService extends ChangeNotifier {
       });
     } catch (_) {
       _bagIds.remove(product.id);
+      if (!_disposed) notifyListeners();
       rethrow;
     }
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> remove(Product product) => _serial(() async {
-    final token = session.api.token;
-    if (token == null) {
-      final ids = await _guestIds();
-      ids.remove(product.id);
-      await _writeGuestIds(ids);
-    } else {
-      await _request('DELETE', '', token, {'product_id': product.id});
-    }
+  Future<void> remove(Product product) async {
+    // Hilang dari penanda dulu supaya tombol langsung berubah; dikembalikan
+    // kalau server menolak.
     _bagIds.remove(product.id);
     if (!_disposed) notifyListeners();
-  });
+    try {
+      await _serial(() async {
+        final token = session.api.token;
+        if (token == null) {
+          final ids = await _guestIds();
+          ids.remove(product.id);
+          await _writeGuestIds(ids);
+        } else {
+          await _request('DELETE', '', token, {'product_id': product.id});
+        }
+      });
+    } catch (_) {
+      _bagIds.add(product.id);
+      if (!_disposed) notifyListeners();
+      rethrow;
+    }
+  }
 
   @override
   void dispose() {

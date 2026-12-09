@@ -185,9 +185,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
                           builder: (context) {
                             if (snapshot.connectionState !=
                                 ConnectionState.done) {
-                              return const Center(
-                                child: CircularProgressIndicator(),
-                              );
+                              return const GaiaLoading();
                             }
                             if (snapshot.hasError) {
                               return Center(
@@ -346,37 +344,29 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              formatRupiah(item.price, space: true),
-              style: GaiaText.body.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 4),
+            // Harga di kiri, tombol Remove di kanannya. Tiap listing hanya satu
+            // barang, jadi tidak ada jumlah.
             Row(
               children: [
-                InkWell(
-                  onTap: () => _remove(item),
-                  child: const SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: Icon(
-                      Icons.remove,
-                      size: 20,
-                      color: GaiaColors.greenDark,
-                    ),
+                Expanded(
+                  child: Text(
+                    formatRupiah(item.price, space: true),
+                    style: GaiaText.body.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text('1', style: GaiaText.body),
-                const SizedBox(width: 8),
-                const Tooltip(
-                  message: 'Each listing is available only once.',
-                  child: SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: Icon(
-                      Icons.add,
-                      size: 20,
-                      color: GaiaColors.greenActive,
+                TextButton.icon(
+                  onPressed: () => _remove(item),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Remove'),
+                  style: TextButton.styleFrom(
+                    // Merah pudar: terlihat sebagai aksi hapus tapi tidak mencolok.
+                    foregroundColor: GaiaColors.red.withValues(alpha: 0.7),
+                    backgroundColor: GaiaColors.redLight,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                 ),

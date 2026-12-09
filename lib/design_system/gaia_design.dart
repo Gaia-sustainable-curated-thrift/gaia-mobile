@@ -23,7 +23,7 @@ class GaiaBottomScrollSpace extends StatelessWidget {
 
 abstract final class GaiaText {
   static const heading = TextStyle(
-    fontFamily: 'EBGaramond',
+    fontFamily: 'CormorantGaramond',
     fontWeight: FontWeight.w500,
     fontSize: 32,
     height: 1.2,
@@ -64,17 +64,22 @@ Future<bool> showGaiaConfirmation(
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    foregroundColor: GaiaColors.greenDark,
-                    side: const BorderSide(color: GaiaColors.greenDark),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                // Tinggi 44, sama dengan GaiaButton di sebelahnya.
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: GaiaColors.greenDark,
+                      side: const BorderSide(color: GaiaColors.greenDark),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
+                    child: Text(cancelLabel, style: GaiaText.button),
                   ),
-                  child: Text(cancelLabel, style: GaiaText.button),
                 ),
               ),
               const SizedBox(width: 8),
@@ -90,6 +95,79 @@ Future<bool> showGaiaConfirmation(
       ),
     ) ??
     false;
+
+/// Mengecilkan sedikit isinya selama ditekan, supaya tombol dan kartu terasa
+/// "ditekan". Tidak mengganggu tap-nya, hanya mendengarkan sentuhan.
+class GaiaPressable extends StatefulWidget {
+  const GaiaPressable({super.key, required this.child, this.scale = 0.96});
+
+  final Widget child;
+  final double scale;
+
+  @override
+  State<GaiaPressable> createState() => _GaiaPressableState();
+}
+
+class _GaiaPressableState extends State<GaiaPressable> {
+  bool _pressed = false;
+
+  void _set(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) => _set(true),
+    onPointerUp: (_) => _set(false),
+    onPointerCancel: (_) => _set(false),
+    child: AnimatedScale(
+      scale: _pressed ? widget.scale : 1,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOut,
+      child: widget.child,
+    ),
+  );
+}
+
+/// Bulatan kecil berisi angka. Muncul dengan membesar, dan angkanya
+/// "melompat" saat berubah. Tidak tampil kalau [count] 0.
+class GaiaBadge extends StatelessWidget {
+  const GaiaBadge({super.key, required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+    scale: count > 0 ? 1 : 0,
+    duration: const Duration(milliseconds: 200),
+    curve: Curves.easeOutBack,
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: GaiaColors.red,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: GaiaColors.greenDark, width: 2),
+      ),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        transitionBuilder: (child, animation) =>
+            ScaleTransition(scale: animation, child: child),
+        child: Text(
+          '$count',
+          key: ValueKey(count),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            height: 1.2,
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 class GaiaButton extends StatelessWidget {
   const GaiaButton({
@@ -109,112 +187,57 @@ class GaiaButton extends StatelessWidget {
   final double? width;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    height: 44,
-    child: FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: backgroundColor,
-        foregroundColor: GaiaColors.redLight,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (leadingIcon != null) ...[
-            Icon(leadingIcon, size: 28),
-            const SizedBox(width: 8),
+  Widget build(BuildContext context) => GaiaPressable(
+    child: SizedBox(
+      width: width,
+      height: 44,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: backgroundColor,
+          foregroundColor: GaiaColors.redLight,
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (leadingIcon != null) ...[
+              Icon(leadingIcon, size: 28),
+              const SizedBox(width: 8),
+            ],
+            Flexible(child: Text(label, maxLines: 1, style: GaiaText.button)),
+            if (trailingIcon != null) ...[
+              const SizedBox(width: 8),
+              Icon(trailingIcon, size: 20),
+            ],
           ],
-          Flexible(child: Text(label, maxLines: 1, style: GaiaText.button)),
-          if (trailingIcon != null) ...[
-            const SizedBox(width: 8),
-            Icon(trailingIcon, size: 20),
-          ],
-        ],
+        ),
       ),
     ),
   );
 }
 
-/// Tombol "Add to bag". Begitu ditekan langsung berubah jadi "Added" tanpa
-/// nunggu server, dan balik normal kalau [onAdd] gagal. Setelah itu tombolnya
-/// jadi "In bag" ([inBag]); menekannya membuka bag, tidak menambah lagi.
-class GaiaAddButton extends StatefulWidget {
-  const GaiaAddButton({
-    super.key,
-    required this.onAdd,
-    this.label = 'Add to bag',
-    this.leadingIcon,
-    this.inBag = false,
-    this.onOpenBag,
-  });
-  final Future<bool> Function() onAdd;
-  final String label;
-  final IconData? leadingIcon;
-  final bool inBag;
-  final VoidCallback? onOpenBag;
+/// Indikator loading yang selalu di tengah dan selebar ruang yang tersedia,
+/// jadi tidak menempel ke kiri walaupun induknya Column atau Row.
+class GaiaLoading extends StatelessWidget {
+  const GaiaLoading({super.key, this.padding = 32});
+
+  final double padding;
 
   @override
-  State<GaiaAddButton> createState() => _GaiaAddButtonState();
-}
-
-class _GaiaAddButtonState extends State<GaiaAddButton> {
-  bool _added = false;
-  Timer? _reset;
-
-  @override
-  void dispose() {
-    _reset?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _tap() async {
-    _reset?.cancel();
-    setState(() => _added = true);
-    final ok = await widget.onAdd();
-    if (!mounted) return;
-    if (!ok) {
-      setState(() => _added = false);
-      return;
-    }
-    _reset = Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) setState(() => _added = false);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final done = _added || widget.inBag;
-    final label = _added ? 'Added' : (widget.inBag ? 'In bag' : widget.label);
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 260),
-      switchInCurve: Curves.easeOutBack,
-      // Lebar tombol mengikuti induknya, sama seperti GaiaButton biasa.
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.center,
-        fit: StackFit.passthrough,
-        children: [...previous, ?current],
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Padding(
+      padding: EdgeInsets.symmetric(vertical: padding),
+      child: const Center(
+        child: CircularProgressIndicator(color: GaiaColors.green),
       ),
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(scale: animation, child: child),
-      ),
-      child: GaiaButton(
-        key: ValueKey(label),
-        label: label,
-        leadingIcon: done ? Icons.check : widget.leadingIcon,
-        backgroundColor: done ? GaiaColors.green : GaiaColors.red,
-        // Pakai fungsi kosong (bukan null) supaya warna hijaunya tidak
-        // berubah jadi abu-abu seperti tombol nonaktif.
-        onPressed: _added ? () {} : (widget.inBag ? _openBag : _tap),
-      ),
-    );
-  }
-
-  void _openBag() => widget.onOpenBag?.call();
+    ),
+  );
 }
 
 /// Panel yang bisa dibuka-tutup (dipakai untuk "Filters"). Tingginya, ikon
@@ -241,9 +264,9 @@ class GaiaCollapsiblePanel extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedContainer(
     duration: _duration,
     curve: Curves.easeInOutCubic,
-    padding: expanded
-        ? const EdgeInsets.all(20)
-        : const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+    // Samping dan atas tetap, hanya bawah yang melebar saat dibuka, jadi
+    // judul dan panah tidak bergeser.
+    padding: EdgeInsets.fromLTRB(16, 4, 16, expanded ? 20 : 4),
     decoration: BoxDecoration(
       color: const Color(0xFFF9F8F5),
       borderRadius: BorderRadius.circular(20),
@@ -258,7 +281,7 @@ class GaiaCollapsiblePanel extends StatelessWidget {
           InkWell(
             onTap: onToggle,
             child: SizedBox(
-              height: expanded ? null : 40,
+              height: 40,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -297,6 +320,8 @@ class GaiaCollapsiblePanel extends StatelessWidget {
   );
 }
 
+/// Tab bergaya kapsul (misalnya Women / Men). Kapsul penandanya bergeser
+/// halus ke tab yang dipilih, dan warna teksnya ikut berubah pelan.
 class GaiaTabs extends StatelessWidget {
   const GaiaTabs({
     super.key,
@@ -308,46 +333,68 @@ class GaiaTabs extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onChanged;
 
+  static const _duration = Duration(milliseconds: 260);
+
+  // Posisi kapsul: -1 = paling kiri, 1 = paling kanan.
+  double get _pillX =>
+      labels.length < 2 ? 0 : -1 + 2 * selected / (labels.length - 1);
+
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
       color: GaiaColors.greenActive,
       borderRadius: BorderRadius.circular(24),
     ),
-    child: Row(
+    child: Stack(
       children: [
-        for (var i = 0; i < labels.length; i++)
-          Expanded(
-            child: Semantics(
-              selected: i == selected,
-              button: true,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: () => onChanged(i),
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: labels.length > 2 ? 4 : 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: i == selected
-                        ? GaiaColors.greenDark
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Text(
-                    labels[i],
-                    textAlign: TextAlign.center,
-                    style: GaiaText.button.copyWith(
-                      color: i == selected
-                          ? GaiaColors.greenLight
-                          : GaiaColors.greenDark,
-                    ),
-                  ),
+        // Kapsul gelap di belakang teks; yang bergerak hanya posisinya.
+        Positioned.fill(
+          child: AnimatedAlign(
+            alignment: Alignment(_pillX, 0),
+            duration: _duration,
+            curve: Curves.easeInOutCubic,
+            child: FractionallySizedBox(
+              widthFactor: 1 / labels.length,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: GaiaColors.greenDark,
+                  borderRadius: BorderRadius.circular(24),
                 ),
               ),
             ),
           ),
+        ),
+        Row(
+          children: [
+            for (var i = 0; i < labels.length; i++)
+              Expanded(
+                child: Semantics(
+                  selected: i == selected,
+                  button: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () => onChanged(i),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: labels.length > 2 ? 4 : 16,
+                        vertical: 8,
+                      ),
+                      child: AnimatedDefaultTextStyle(
+                        duration: _duration,
+                        style: GaiaText.button.copyWith(
+                          color: i == selected
+                              ? GaiaColors.greenLight
+                              : GaiaColors.greenDark,
+                        ),
+                        child: Text(labels[i], textAlign: TextAlign.center),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
     ),
   );
@@ -432,9 +479,13 @@ class GaiaBottomNavigation extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onTap,
+    this.bagCount = 0,
   });
   final int selected;
   final ValueChanged<int> onTap;
+
+  /// Jumlah barang di bag, ditampilkan sebagai badge di ikon bag.
+  final int bagCount;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -461,7 +512,12 @@ class GaiaBottomNavigation extends StatelessWidget {
                       _item(0, Icons.home_outlined, 'Home'),
                       _item(1, Icons.chat_bubble_outline, 'Chat'),
                       const Expanded(child: SizedBox()),
-                      _item(3, Icons.shopping_bag_outlined, 'Shopping bag'),
+                      _item(
+                        3,
+                        Icons.shopping_bag_outlined,
+                        'Shopping bag',
+                        badge: bagCount,
+                      ),
                       _item(4, Icons.person_outline, 'Account'),
                     ],
                   ),
@@ -500,25 +556,61 @@ class GaiaBottomNavigation extends StatelessWidget {
     ),
   );
 
-  Widget _item(int index, IconData icon, String label) => Expanded(
-    child: Center(
-      child: Semantics(
-        label: label,
-        button: true,
-        selected: selected == index,
-        child: IconButton(
-          onPressed: () => onTap(index),
-          style: IconButton.styleFrom(
-            backgroundColor: selected == index
-                ? const Color(0xFF606429)
-                : Colors.transparent,
-            foregroundColor: GaiaColors.greenLight,
+  Widget _item(int index, IconData icon, String label, {int badge = 0}) {
+    final active = selected == index;
+    return Expanded(
+      child: Center(
+        child: Semantics(
+          label: label,
+          button: true,
+          selected: active,
+          child: GaiaPressable(
+            scale: 0.88,
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Lingkaran penanda tab aktif muncul dan hilang dengan halus.
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    width: active ? 44 : 30,
+                    height: active ? 44 : 30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: active
+                          ? const Color(0xFF606429)
+                          : Colors.transparent,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => onTap(index),
+                    style: IconButton.styleFrom(
+                      foregroundColor: GaiaColors.greenLight,
+                    ),
+                    icon: AnimatedScale(
+                      scale: active ? 1.12 : 1,
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutBack,
+                      child: Icon(icon, size: 28),
+                    ),
+                  ),
+                  if (badge > 0)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: IgnorePointer(child: GaiaBadge(count: badge)),
+                    ),
+                ],
+              ),
+            ),
           ),
-          icon: Icon(icon, size: 28),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Susunan grid kartu produk yang sama di semua halaman: kolom selebar
@@ -542,9 +634,7 @@ class GaiaProductCard extends StatelessWidget {
     required this.onTap,
     this.onAction,
     this.actionLabel = 'View item',
-    this.onAdd,
-    this.inBag = false,
-    this.onOpenBag,
+    this.action,
   });
 
   final String title;
@@ -555,90 +645,84 @@ class GaiaProductCard extends StatelessWidget {
   final VoidCallback? onAction;
   final String actionLabel;
 
-  /// When set, the action becomes an optimistic [GaiaAddButton].
-  final Future<bool> Function()? onAdd;
-  final bool inBag;
-  final VoidCallback? onOpenBag;
+  /// Pengganti tombol bawaan, misalnya BagToggleButton.
+  final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xFFF9F8F5),
-    borderRadius: BorderRadius.circular(30),
-    child: InkWell(
+  Widget build(BuildContext context) => GaiaPressable(
+    scale: 0.97,
+    child: Material(
+      color: const Color(0xFFF9F8F5),
       borderRadius: BorderRadius.circular(30),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(26),
-                child: ColoredBox(
-                  color: GaiaColors.greenHover,
-                  child: imageUrl == null || imageUrl!.isEmpty
-                      ? const Icon(
-                          Icons.checkroom_outlined,
-                          color: GaiaColors.greenDark,
-                        )
-                      : Image.network(
-                          imageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(
-                            Icons.broken_image_outlined,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(30),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(26),
+                  child: ColoredBox(
+                    color: GaiaColors.greenHover,
+                    child: imageUrl == null || imageUrl!.isEmpty
+                        ? const Icon(
+                            Icons.checkroom_outlined,
                             color: GaiaColors.greenDark,
+                          )
+                        : Image.network(
+                            imageUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.broken_image_outlined,
+                              color: GaiaColors.greenDark,
+                            ),
                           ),
-                        ),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GaiaText.button.copyWith(color: GaiaColors.dark),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'PlusJakartaSans',
-                      fontSize: 12,
-                      height: 1.5,
-                      color: GaiaColors.greenDark,
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GaiaText.button.copyWith(color: GaiaColors.dark),
                     ),
-                  ),
-                  Text(
-                    price,
-                    style: const TextStyle(
-                      fontFamily: 'PlusJakartaSans',
-                      fontSize: 12,
-                      height: 1.5,
-                      color: GaiaColors.greenDark,
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'PlusJakartaSans',
+                        fontSize: 12,
+                        height: 1.5,
+                        color: GaiaColors.greenDark,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (onAdd != null)
-                    GaiaAddButton(
-                      label: actionLabel,
-                      onAdd: onAdd!,
-                      inBag: inBag,
-                      onOpenBag: onOpenBag,
-                    )
-                  else
-                    GaiaButton(label: actionLabel, onPressed: onAction),
-                ],
+                    Text(
+                      price,
+                      style: const TextStyle(
+                        fontFamily: 'PlusJakartaSans',
+                        fontSize: 12,
+                        height: 1.5,
+                        color: GaiaColors.greenDark,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    action ??
+                        GaiaButton(label: actionLabel, onPressed: onAction),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

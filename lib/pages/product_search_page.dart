@@ -125,38 +125,43 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
     child: Scaffold(
       backgroundColor: GaiaColors.greenLight,
       body: SafeArea(
-        child: CustomScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            SliverToBoxAdapter(
-              child: GaiaNavBar(
-                onBack: () => Navigator.pop(context),
-                onSearch: () {},
-                onWishlist: widget.onWishlist,
-                onBag: widget.onBag,
-                searchController: _search,
-                onSearchChanged: (value) {
-                  _debounce?.cancel();
-                  _debounce = Timer(const Duration(milliseconds: 300), () {
-                    if (!mounted) return;
-                    _queryText = value.trim();
-                    _reload();
-                  });
-                },
-              ),
+        child: Column(
+          children: [
+            GaiaNavBar(
+              onBack: () => Navigator.pop(context),
+              onSearch: () {},
+              onWishlist: widget.onWishlist,
+              onBag: widget.onBag,
+              searchController: _search,
+              onSearchChanged: (value) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 300), () {
+                  if (!mounted) return;
+                  _queryText = value.trim();
+                  _reload();
+                });
+              },
             ),
-            SliverToBoxAdapter(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
-                    child: FutureBuilder<List<Product>>(
-                      future: _products,
-                      builder: (context, snapshot) => _body(snapshot),
+            Expanded(
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 800),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
+                          child: FutureBuilder<List<Product>>(
+                            future: _products,
+                            builder: (context, snapshot) => _body(snapshot),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
           ],
@@ -169,7 +174,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
   Widget _body(AsyncSnapshot<List<Product>> snapshot) {
     final waiting = snapshot.connectionState != ConnectionState.done;
     if (waiting && _lastProducts == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const GaiaLoading();
     }
     if (!waiting && snapshot.hasError) {
       return Column(
@@ -256,9 +261,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
         imageUrl: product.imageUrl,
         onTap: () => _openProduct(product),
         actionLabel: 'Add to bag',
-        onAdd: () => addProductToBag(context, product),
-        inBag: isInBag(context, product),
-        onOpenBag: () => openShoppingBag(context),
+        action: BagToggleButton(product: product),
       );
     },
   );
