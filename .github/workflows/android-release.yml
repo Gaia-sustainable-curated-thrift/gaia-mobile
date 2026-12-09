@@ -61,7 +61,7 @@ jobs:
         run: |
           apksigner="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
           "$apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk \
-            | grep -Fx 'Signer #1 certificate SHA-256 digest: 52fdc821e9d1fcccef5d4a16fd1f79e161ab83d859e292a58661b9b7d51e338c'
+            | grep -Fix 'Signer #1 certificate SHA-256 digest: 52fdc821e9d1fcccef5d4a16fd1f79e161ab83d859e292a58661b9b7d51e338c'
 
       - name: Publish APK to GitHub Releases
         env:
