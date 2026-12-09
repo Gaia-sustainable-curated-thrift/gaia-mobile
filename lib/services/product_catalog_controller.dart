@@ -7,9 +7,9 @@ enum CatalogStatus { loading, ready, error }
 typedef CatalogLoader =
     Future<({List<Product> products, bool offline})> Function();
 
-/// Holds the state of one product list (loading, ready, error) and tells the
-/// UI when it changes. Pages listen to it instead of keeping their own
-/// Future and calling setState.
+/// Menyimpan keadaan satu daftar produk (loading, ready, error) dan memberi
+/// tahu UI kalau berubah. Halaman cukup mendengarkan ini, tidak perlu
+/// mengurus Future dan setState sendiri.
 class ProductCatalogController extends ChangeNotifier {
   ProductCatalogController(this._loader);
 
@@ -18,15 +18,15 @@ class ProductCatalogController extends ChangeNotifier {
   CatalogStatus status = CatalogStatus.loading;
   List<Product> products = const [];
 
-  /// True when [products] is the last saved copy because the network failed.
+  /// True kalau [products] adalah salinan terakhir yang tersimpan (jaringan gagal).
   bool offline = false;
   Object? error;
 
   bool _disposed = false;
   int _run = 0;
 
-  /// Loads (or reloads) the list. A newer call wins over an older one that is
-  /// still running, so a slow response never overwrites fresh data.
+  /// Memuat (atau memuat ulang) daftar. Kalau dipanggil lagi saat yang lama
+  /// belum selesai, hanya hasil yang terbaru yang dipakai.
   Future<void> load() async {
     final run = ++_run;
     status = CatalogStatus.loading;

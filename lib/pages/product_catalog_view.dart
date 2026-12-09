@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../services/product_catalog_controller.dart';
 
-/// Shows the loading spinner, the retry message or the content, depending on
-/// the controller's status, so every product list handles the three states the
-/// same way.
+/// Menampilkan spinner, pesan gagal + tombol coba lagi, atau isinya,
+/// tergantung status controller. Dipakai semua daftar produk.
 class ProductCatalogView extends StatelessWidget {
   const ProductCatalogView({
     super.key,

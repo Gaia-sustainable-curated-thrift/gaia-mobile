@@ -1,5 +1,3 @@
-import '../repositories/product_repository.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +7,7 @@ import '../design_system/gaia_format.dart';
 import '../design_system/gaia_motion.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
+import '../repositories/product_repository.dart';
 import '../services/product_api.dart';
 import 'product_page.dart';
 import 'bag_actions.dart';
@@ -36,15 +35,16 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
   final _minPrice = TextEditingController();
   final _maxPrice = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  late Future<List<Product>> _products;
   late final ProductRepository _api = widget.api ?? ProductApi();
-  // Last loaded results stay on screen while a new server query is running,
-  // and gender support is remembered even when a query returns nothing.
+  late Future<List<Product>> _products;
   List<Product>? _lastProducts;
   bool _supportsDepartment = false;
   Timer? _debounce;
   String _queryText = '';
   bool _expanded = false;
+
+  // Pilihan yang sedang dicentang di panel filter. Baru berlaku setelah
+  // tombol "Apply Filters" ditekan, lalu disalin ke _applied* di bawah.
   final Set<String> _categories = {};
   final Set<String> _conditions = {};
   final Set<String> _departments = {};
@@ -62,7 +62,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
     _products = _fetch();
   }
 
-  /// Search text, price, condition and gender are filtered by the server.
+  // Teks, harga, kondisi, dan gender disaring oleh server.
   Future<List<Product>> _fetch() => _api.searchProducts(
     query: _queryText,
     departments: _appliedDepartments,
@@ -153,139 +153,7 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
                     padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
                     child: FutureBuilder<List<Product>>(
                       future: _products,
-                      builder: (context, snapshot) {
-                        final waiting =
-                            snapshot.connectionState != ConnectionState.done;
-                        if (waiting && _lastProducts == null) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        }
-                        if (!waiting && snapshot.hasError) {
-                          return Column(
-                            children: [
-                              const Text('Produk belum bisa dimuat.'),
-                              TextButton(
-                                onPressed: _reload,
-                                child: const Text('Coba lagi'),
-                              ),
-                            ],
-                          );
-                        }
-                        final all = waiting
-                            ? _lastProducts!
-                            : (snapshot.data ?? <Product>[]);
-                        if (!waiting) _lastProducts = all;
-                        _supportsDepartment =
-                            _supportsDepartment ||
-                            all.any(
-                              (p) =>
-                                  p.department != null &&
-                                  p.department!.isNotEmpty,
-                            );
-                        final supportsDepartment = _supportsDepartment;
-                        final query = _queryText.toLowerCase();
-                        final results = all.where((p) {
-                          final matchesQuery =
-                              p.title.toLowerCase().contains(query) ||
-                              p.categoryName.toLowerCase().contains(query) ||
-                              p.description.toLowerCase().contains(query);
-                          return matchesQuery &&
-                              (_appliedCategories.isEmpty ||
-                                  _appliedCategories.contains(
-                                    p.categoryName.toLowerCase(),
-                                  )) &&
-                              (_appliedConditions.isEmpty ||
-                                  _appliedConditions.contains(
-                                    p.condition.toLowerCase(),
-                                  )) &&
-                              (_appliedDepartments.isEmpty ||
-                                  _appliedDepartments.contains(
-                                    p.department?.toLowerCase(),
-                                  )) &&
-                              (_appliedMin == null ||
-                                  p.price >= _appliedMin!) &&
-                              (_appliedMax == null || p.price <= _appliedMax!);
-                        }).toList();
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (waiting)
-                              const Padding(
-                                padding: EdgeInsets.only(bottom: 12),
-                                child: LinearProgressIndicator(
-                                  color: GaiaColors.green,
-                                ),
-                              ),
-                            if (results.isNotEmpty) ...[
-                              Text(
-                                _queryText.isEmpty
-                                    ? 'Search Results'
-                                    : 'Search Results for “$_queryText”',
-                                style: GaiaText.heading,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Showing results for ${results.length} products.',
-                                style: GaiaText.body,
-                              ),
-                              const SizedBox(height: 24),
-                            ],
-                            _filters(supportsDepartment),
-                            const SizedBox(height: 24),
-                            if (results.isEmpty)
-                              _emptyState()
-                            else
-                              GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                gridDelegate:
-                                    const SliverGridDelegateWithMaxCrossAxisExtent(
-                                      maxCrossAxisExtent: 250,
-                                      mainAxisExtent: 330,
-                                      crossAxisSpacing: 16,
-                                      mainAxisSpacing: 24,
-                                    ),
-                                itemCount: results.length,
-                                itemBuilder: (context, index) {
-                                  final product = results[index];
-                                  final price = formatThousands(product.price);
-                                  Future<void> open() async {
-                                    final changed = await Navigator.push<bool>(
-                                      context,
-                                      gaiaPageRoute(
-                                        (_) => ProductDetailPage(
-                                          product: product,
-                                          api: widget.api,
-                                          heroTag: productHeroTag(product.id),
-                                        ),
-                                      ),
-                                    );
-                                    if (mounted && changed == true) {
-                                      setState(() {
-                                        _products = (widget.api ?? ProductApi())
-                                            .fetchProducts();
-                                      });
-                                    }
-                                  }
-
-                                  return GaiaProductCard(
-                                    heroTag: productHeroTag(product.id),
-                                    title: product.title,
-                                    subtitle: conditionLabel(product.condition),
-                                    price: 'Rp$price',
-                                    imageUrl: product.imageUrl,
-                                    onTap: open,
-                                    actionLabel: 'Add to bag',
-                                    onAdd: () =>
-                                        addProductToBag(context, product),
-                                  );
-                                },
-                              ),
-                            const GaiaBottomScrollSpace(),
-                          ],
-                        );
-                      },
+                      builder: (context, snapshot) => _body(snapshot),
                     ),
                   ),
                 ),
@@ -297,89 +165,168 @@ class _ProductSearchPageState extends State<ProductSearchPage> {
     ),
   );
 
-  Widget _filters(bool supportsDepartment) => Container(
-    padding: _expanded
-        ? const EdgeInsets.all(20)
-        : const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF9F8F5),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Form(
-      key: _formKey,
+  /// Isi halaman: loading, error, atau filter + hasil pencarian.
+  Widget _body(AsyncSnapshot<List<Product>> snapshot) {
+    final waiting = snapshot.connectionState != ConnectionState.done;
+    if (waiting && _lastProducts == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (!waiting && snapshot.hasError) {
+      return Column(
+        children: [
+          const Text('Produk belum bisa dimuat.'),
+          TextButton(onPressed: _reload, child: const Text('Coba lagi')),
+        ],
+      );
+    }
+
+    // Saat query baru berjalan, hasil lama tetap tampil biar layar tidak kosong.
+    final all = waiting ? _lastProducts! : (snapshot.data ?? <Product>[]);
+    if (!waiting) _lastProducts = all;
+    // Filter gender hanya ditampilkan kalau server mengirim data department.
+    // Disimpan terus supaya tidak hilang saat satu pencarian hasilnya kosong.
+    _supportsDepartment =
+        _supportsDepartment ||
+        all.any((p) => p.department != null && p.department!.isNotEmpty);
+
+    final results = _matching(all);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (waiting)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: LinearProgressIndicator(color: GaiaColors.green),
+          ),
+        if (results.isNotEmpty) ...[
+          Text(
+            _queryText.isEmpty
+                ? 'Search Results'
+                : 'Search Results for “$_queryText”',
+            style: GaiaText.heading,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Showing results for ${results.length} products.',
+            style: GaiaText.body,
+          ),
+          const SizedBox(height: 24),
+        ],
+        _filters(_supportsDepartment),
+        const SizedBox(height: 24),
+        if (results.isEmpty) _emptyState() else _resultsGrid(results),
+        const GaiaBottomScrollSpace(),
+      ],
+    );
+  }
+
+  /// Server sudah menyaring, tapi dicek lagi di sini. Server lama
+  /// mengabaikan parameter dan mengirim semua produk, dan kategori hanya
+  /// bisa disaring lewat nama.
+  List<Product> _matching(List<Product> all) {
+    final query = _queryText.toLowerCase();
+    return all.where((p) {
+      final matchesQuery =
+          p.title.toLowerCase().contains(query) ||
+          p.categoryName.toLowerCase().contains(query) ||
+          p.description.toLowerCase().contains(query);
+      return matchesQuery &&
+          (_appliedCategories.isEmpty ||
+              _appliedCategories.contains(p.categoryName.toLowerCase())) &&
+          (_appliedConditions.isEmpty ||
+              _appliedConditions.contains(p.condition.toLowerCase())) &&
+          (_appliedDepartments.isEmpty ||
+              _appliedDepartments.contains(p.department?.toLowerCase())) &&
+          (_appliedMin == null || p.price >= _appliedMin!) &&
+          (_appliedMax == null || p.price <= _appliedMax!);
+    }).toList();
+  }
+
+  Widget _resultsGrid(List<Product> results) => GridView.builder(
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    gridDelegate: gaiaProductGridDelegate(),
+    itemCount: results.length,
+    itemBuilder: (context, index) {
+      final product = results[index];
+      return GaiaProductCard(
+        title: product.title,
+        subtitle: conditionLabel(product.condition),
+        price: formatRupiah(product.price),
+        imageUrl: product.imageUrl,
+        onTap: () => _openProduct(product),
+        actionLabel: 'Add to bag',
+        onAdd: () => addProductToBag(context, product),
+        inBag: isInBag(context, product),
+        onOpenBag: () => openShoppingBag(context),
+      );
+    },
+  );
+
+  Future<void> _openProduct(Product product) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      gaiaPageRoute(
+        (_) => ProductDetailPage(product: product, api: widget.api),
+      ),
+    );
+    // Produk diedit atau dihapus di halaman detail, jadi muat ulang hasilnya.
+    if (mounted && changed == true) _reload();
+  }
+
+  Widget _filters(bool supportsDepartment) => Form(
+    key: _formKey,
+    child: GaiaCollapsiblePanel(
+      title: 'Filters',
+      expanded: _expanded,
+      onToggle: () => setState(() => _expanded = !_expanded),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: SizedBox(
-              height: _expanded ? null : 40,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Filters',
-                    style: GaiaText.body.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: GaiaColors.greenDark,
-                  ),
-                ],
-              ),
+          const SizedBox(height: 20),
+          Text('Price Range', style: GaiaText.body),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: _priceField(_minPrice, 'From')),
+              const SizedBox(width: 12),
+              Expanded(child: _priceField(_maxPrice, 'To')),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _options(
+            'Gender',
+            const {'Women': 'women', 'Men': 'men'},
+            _departments,
+            enabled: supportsDepartment,
+          ),
+          if (!supportsDepartment)
+            const Text(
+              'Filter gender belum tersedia dari server.',
+              style: TextStyle(fontSize: 12, color: GaiaColors.greenDark),
+            ),
+          const SizedBox(height: 20),
+          _options('Category', const {
+            'Top': 'tops',
+            'Bottoms': 'bottoms',
+            'Bags': 'bags',
+            'Shoes': 'shoes',
+          }, _categories),
+          const SizedBox(height: 20),
+          _options('Condition', const {
+            'Excellent': 'excellent',
+            'Good': 'good',
+            'Signs of wear': 'signs_of_wear',
+          }, _conditions),
+          const SizedBox(height: 20),
+          GaiaButton(label: 'Apply Filters', onPressed: _apply),
+          TextButton(
+            onPressed: _clear,
+            child: const Text(
+              'Clear all',
+              style: TextStyle(color: GaiaColors.dark),
             ),
           ),
-          if (_expanded) ...[
-            const SizedBox(height: 20),
-            Text('Price Range', style: GaiaText.body),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: _priceField(_minPrice, 'From')),
-                const SizedBox(width: 12),
-                Expanded(child: _priceField(_maxPrice, 'To')),
-              ],
-            ),
-            const SizedBox(height: 20),
-            _options(
-              'Gender',
-              const {'Women': 'women', 'Men': 'men'},
-              _departments,
-              enabled: supportsDepartment,
-            ),
-            if (!supportsDepartment)
-              const Text(
-                'Filter gender belum tersedia dari server.',
-                style: TextStyle(fontSize: 12, color: GaiaColors.greenDark),
-              ),
-            const SizedBox(height: 20),
-            _options('Category', const {
-              'Top': 'tops',
-              'Bottoms': 'bottoms',
-              'Bags': 'bags',
-              'Shoes': 'shoes',
-            }, _categories),
-            const SizedBox(height: 20),
-            _options('Condition', const {
-              'Excellent': 'excellent',
-              'Good': 'good',
-              'Signs of wear': 'signs_of_wear',
-            }, _conditions),
-            const SizedBox(height: 20),
-            GaiaButton(label: 'Apply Filters', onPressed: _apply),
-            TextButton(
-              onPressed: _clear,
-              child: const Text(
-                'Clear all',
-                style: TextStyle(color: GaiaColors.dark),
-              ),
-            ),
-          ],
         ],
       ),
     ),

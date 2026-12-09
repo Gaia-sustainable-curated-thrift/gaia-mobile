@@ -1,5 +1,3 @@
-import '../repositories/product_repository.dart';
-
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
@@ -7,6 +5,7 @@ import '../design_system/gaia_format.dart';
 import '../design_system/gaia_motion.dart';
 import '../design_system/gaia_price_condition_filter.dart';
 import '../models/product_labels.dart';
+import '../repositories/product_repository.dart';
 import '../services/product_api.dart';
 import '../services/product_catalog_controller.dart';
 import 'product_catalog_view.dart';
@@ -68,8 +67,8 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
     FocusScope.of(context).unfocus();
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(
-        builder: (routeContext) => ProductSearchPage(
+      gaiaPageRoute<void>(
+        (routeContext) => ProductSearchPage(
           api: widget.api,
           initialQuery: query.trim(),
           onWishlist: () {
@@ -203,13 +202,7 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                     shrinkWrap: true,
                                     physics:
                                         const NeverScrollableScrollPhysics(),
-                                    gridDelegate:
-                                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                                          maxCrossAxisExtent: 250,
-                                          mainAxisExtent: 330,
-                                          crossAxisSpacing: 16,
-                                          mainAxisSpacing: 24,
-                                        ),
+                                    gridDelegate: gaiaProductGridDelegate(),
                                     itemCount: products.length,
                                     itemBuilder: (context, index) {
                                       final product = products[index];
@@ -224,9 +217,6 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                                 (_) => ProductDetailPage(
                                                   product: product,
                                                   api: widget.api,
-                                                  heroTag: productHeroTag(
-                                                    product.id,
-                                                  ),
                                                 ),
                                               ),
                                             );
@@ -236,7 +226,6 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                       }
 
                                       return GaiaProductCard(
-                                        heroTag: productHeroTag(product.id),
                                         title: product.title,
                                         subtitle: conditionLabel(
                                           product.condition,
@@ -247,6 +236,9 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                                         actionLabel: 'Add to bag',
                                         onAdd: () =>
                                             addProductToBag(context, product),
+                                        inBag: isInBag(context, product),
+                                        onOpenBag: () =>
+                                            openShoppingBag(context),
                                       );
                                     },
                                   ),

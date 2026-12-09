@@ -1,16 +1,16 @@
 import 'package:flutter/services.dart';
 
-/// 1250000 -> "1.250.000" (Indonesian thousands separator).
+/// 1250000 -> "1.250.000"
 String formatThousands(int value) => value.toString().replaceAllMapped(
   RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
   (m) => '${m[1]}.',
 );
 
-/// 1250000 -> "Rp1.250.000". Pass `space: true` for "Rp 1.250.000".
+/// 1250000 -> "Rp1.250.000" (atau "Rp 1.250.000" kalau `space: true`)
 String formatRupiah(int value, {bool space = false}) =>
     'Rp${space ? ' ' : ''}${formatThousands(value)}';
 
-/// Formats a price field as the user types, keeping the cursor in place.
+/// Memberi titik ribuan saat harga diketik, kursor tetap di tempatnya.
 class ThousandsFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(

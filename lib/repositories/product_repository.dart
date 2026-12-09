@@ -3,18 +3,17 @@ import 'package:image_picker/image_picker.dart';
 import '../models/product.dart';
 import '../models/product_category.dart';
 
-/// What the Product screens need from "the data layer", with no mention of
-/// HTTP, caching or JSON. Pages and controllers depend on this interface;
-/// [ProductApi] is the real implementation, and tests can supply a simple
-/// in-memory one.
+/// Yang dibutuhkan layar Product dari lapisan data, tanpa tahu soal HTTP,
+/// cache, atau JSON. Halaman dan controller bergantung pada interface ini;
+/// [ProductApi] adalah implementasi aslinya dan tes bisa memakai versi sederhana.
 abstract interface class ProductRepository {
-  /// Every available product.
+  /// Semua produk yang tersedia.
   Future<List<Product>> fetchProducts();
 
-  /// The newest few products (one small page from the server).
+  /// Beberapa produk terbaru (satu halaman kecil dari server).
   Future<List<Product>> fetchNewest({int limit = 4});
 
-  /// Server-side search and filtering.
+  /// Pencarian dan filter yang dikerjakan server.
   Future<List<Product>> searchProducts({
     String query,
     Set<String> departments,
@@ -24,7 +23,7 @@ abstract interface class ProductRepository {
     String? ordering,
   });
 
-  /// The full catalog, falling back to the last saved copy when offline.
+  /// Seluruh katalog; kalau offline, memakai salinan terakhir yang tersimpan.
   Future<({List<Product> products, bool offline})> fetchCatalog();
 
   Future<Product> fetchProduct(int id);

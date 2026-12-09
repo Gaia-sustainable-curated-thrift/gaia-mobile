@@ -11,8 +11,8 @@ import '../repositories/product_repository.dart';
 
 export '../models/product_category.dart';
 
-/// HTTP implementation of [ProductRepository] for the Django REST API, with
-/// offline caching for the catalog, product details and categories.
+/// Implementasi [ProductRepository] lewat REST API Django. Katalog, detail
+/// produk, dan kategori disimpan di perangkat supaya tetap terbaca saat offline.
 class ProductApi implements ProductRepository {
   ProductApi({this.client});
 
@@ -147,7 +147,7 @@ class ProductApi implements ProductRepository {
     return product;
   }
 
-  /// The public catalog can show its last successful snapshot when offline.
+  /// Kalau jaringan gagal, katalog terakhir yang berhasil dimuat ditampilkan.
   @override
   Future<({List<Product> products, bool offline})> fetchCatalog() async {
     final List<Product> products;
@@ -200,10 +200,10 @@ class ProductApi implements ProductRepository {
   @override
   Future<List<Product>> fetchProducts() => _fetchList(Uri.parse(endpoint));
 
-  /// Asks the server to search and filter (`?search=`, `?department=`,
-  /// `?condition=`, `?min_price=`, `?max_price=`, `?ordering=`) so the phone
-  /// downloads only matching products. Older servers ignore unknown
-  /// parameters and return everything; callers still re-check locally.
+  /// Minta server yang mencari dan menyaring (`?search=`, `?department=`,
+  /// `?condition=`, `?min_price=`, `?max_price=`, `?ordering=`), jadi HP hanya
+  /// mengunduh yang cocok. Server lama mengabaikan parameter itu dan mengirim
+  /// semuanya, makanya pemanggil tetap mengecek ulang.
   @override
   Future<List<Product>> searchProducts({
     String query = '',
@@ -215,7 +215,7 @@ class ProductApi implements ProductRepository {
   }) {
     final params = <String, String>{
       if (query.trim().isNotEmpty) 'search': query.trim(),
-      // The server takes one department; both selected means "no filter".
+      // Server hanya menerima satu department; kalau dua-duanya dipilih, tidak difilter.
       if (departments.length == 1) 'department': departments.first,
       if (conditions.isNotEmpty) 'condition': conditions.join(','),
       if (minPrice != null) 'min_price': '$minPrice',
@@ -225,10 +225,9 @@ class ProductApi implements ProductRepository {
     return _fetchList(Uri.parse(endpoint).replace(queryParameters: params));
   }
 
-  /// The newest listings only. The server sorts and sends one small page, so
-  /// the home screen and "Also see" no longer download the whole catalog.
-  /// An older server ignores the parameters and returns everything; callers
-  /// sort and trim locally as well.
+  /// Hanya produk terbaru: server mengurutkan dan mengirim satu halaman kecil,
+  /// jadi home dan "Also see" tidak mengunduh seluruh katalog. Server lama
+  /// mengirim semuanya, makanya pemanggil juga mengurutkan dan memotong sendiri.
   @override
   Future<List<Product>> fetchNewest({int limit = 4}) => _fetchList(
     Uri.parse(endpoint).replace(
@@ -252,7 +251,7 @@ class ProductApi implements ProductRepository {
 
     var decoded = jsonDecode(utf8.decode(response.bodyBytes));
     final rows = <dynamic>[];
-    // DRF pagination: keep following `next` (bounded) so no page is dropped.
+    // Kalau server memakai pagination DRF, ikuti terus link `next` (maksimal 20 halaman).
     for (var page = 0; page < 20; page++) {
       if (decoded is List) {
         rows.addAll(decoded);
@@ -271,8 +270,8 @@ class ProductApi implements ProductRepository {
         .toList();
   }
 
-  /// Detail pages fall back to the last saved copy when the network fails,
-  /// so a product opened once stays readable offline.
+  /// Kalau jaringan gagal, detail yang pernah dibuka ditampilkan dari
+  /// salinan yang tersimpan.
   @override
   Future<Product> fetchProduct(int id) async {
     final http.Response response;

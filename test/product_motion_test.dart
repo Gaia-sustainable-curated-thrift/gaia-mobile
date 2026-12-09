@@ -27,6 +27,17 @@ const _coat = Product(
   imageUrl: null,
 );
 
+const _tote = Product(
+  id: 8,
+  title: 'Tote',
+  description: '',
+  price: 90000,
+  condition: 'good',
+  categoryName: 'Bags',
+  sellerName: 'seller',
+  imageUrl: null,
+);
+
 class _Api extends ProductApi {
   // Newest-first requests are served from the same fixed list in tests.
   @override
@@ -187,6 +198,7 @@ void main() {
       session.api.token = 'test';
       final reply = Completer<http.Response>();
       var fail = false;
+      var current = _coat;
       final bag = BagService(
         session,
         products: _Api(),
@@ -205,8 +217,9 @@ void main() {
           child: MaterialApp(
             home: Scaffold(
               body: Builder(
-                builder: (context) =>
-                    GaiaAddButton(onAdd: () => addProductToBag(context, _coat)),
+                builder: (context) => GaiaAddButton(
+                  onAdd: () => addProductToBag(context, current),
+                ),
               ),
             ),
           ),
@@ -223,6 +236,8 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       expect(find.text('Add to bag'), findsOneWidget);
 
+      // Produk yang sudah ada di bag tidak ditambah lagi, jadi coba produk lain.
+      current = _tote;
       fail = true;
       await tester.tap(find.text('Add to bag'));
       await tester.pumpAndSettle(const Duration(milliseconds: 50));
@@ -234,6 +249,75 @@ void main() {
       session.dispose();
     },
   );
+
+  testWidgets('adding the same product twice only reaches the server once', (
+    tester,
+  ) async {
+    final session = UserSession();
+    session.api.token = 'test';
+    var posts = 0;
+    final bag = BagService(
+      session,
+      products: _Api(),
+      client: MockClient((request) async {
+        if (request.method == 'POST') posts++;
+        return http.Response('{"items": []}', 200);
+      }),
+    );
+    late BuildContext pageContext;
+    await tester.pumpWidget(
+      BagScope(
+        bag: bag,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                pageContext = context;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(await addProductToBag(pageContext, _coat), isTrue);
+    expect(bag.contains(_coat.id), isTrue);
+    // Tekan lagi: tidak ada permintaan baru, hanya pemberitahuan.
+    expect(await addProductToBag(pageContext, _coat), isTrue);
+    await tester.pump();
+    expect(posts, 1);
+    expect(find.textContaining('sudah ada di bag'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    bag.dispose();
+    session.dispose();
+  });
+
+  testWidgets('button shows In bag and opens the bag instead of adding', (
+    tester,
+  ) async {
+    var added = 0;
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GaiaAddButton(
+            inBag: true,
+            onAdd: () async {
+              added++;
+              return true;
+            },
+            onOpenBag: () => opened++,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('In bag'), findsOneWidget);
+    await tester.tap(find.text('In bag'));
+    await tester.pump();
+    expect(added, 0);
+    expect(opened, 1);
+  });
 
   test(
     'product detail is served from cache when the network is down',

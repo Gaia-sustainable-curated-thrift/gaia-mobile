@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
 import '../design_system/gaia_format.dart';
+import '../design_system/gaia_motion.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
 import '../services/bag_service.dart';
@@ -17,7 +18,7 @@ class ShoppingBagPage extends StatefulWidget {
 
 class _ShoppingBagPageState extends State<ShoppingBagPage> {
   Future<List<Product>>? _items;
-  // Local copy of the loaded bag so removals show instantly (optimistic UI).
+  // Salinan lokal isi bag supaya barang yang dihapus langsung hilang dari layar.
   List<Product>? _local;
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -44,8 +45,8 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
     if (bag != null) setState(() => _load(bag));
   }
 
-  /// Removes the item from the screen first, then confirms with the server.
-  /// A failed request puts the item back; Undo adds it again.
+  /// Barang dihapus dari layar dulu, baru dikonfirmasi ke server. Kalau gagal
+  /// barangnya dikembalikan; tombol Undo menambahkannya lagi.
   Future<void> _remove(Product product) async {
     final bag = BagScope.maybeOf(context);
     final current = _local;
@@ -106,9 +107,7 @@ class _ShoppingBagPageState extends State<ShoppingBagPage> {
     if (session?.user == null) {
       await Navigator.push(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => const LoginPage(returnToPrevious: true),
-        ),
+        gaiaPageRoute<void>((_) => const LoginPage(returnToPrevious: true)),
       );
       if (!mounted) return;
       _reload();

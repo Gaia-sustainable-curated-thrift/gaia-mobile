@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'gaia_motion.dart';
-
 abstract final class GaiaColors {
   static const greenDark = Color(0xFF505322);
   static const green = Color(0xFF6B6F2D);
@@ -141,18 +139,23 @@ class GaiaButton extends StatelessWidget {
   );
 }
 
-/// "Add to bag" button that reacts instantly: it flips to a bouncing check
-/// ("Added") before the server answers and reverts if [onAdd] reports failure.
+/// Tombol "Add to bag". Begitu ditekan langsung berubah jadi "Added" tanpa
+/// nunggu server, dan balik normal kalau [onAdd] gagal. Setelah itu tombolnya
+/// jadi "In bag" ([inBag]); menekannya membuka bag, tidak menambah lagi.
 class GaiaAddButton extends StatefulWidget {
   const GaiaAddButton({
     super.key,
     required this.onAdd,
     this.label = 'Add to bag',
     this.leadingIcon,
+    this.inBag = false,
+    this.onOpenBag,
   });
   final Future<bool> Function() onAdd;
   final String label;
   final IconData? leadingIcon;
+  final bool inBag;
+  final VoidCallback? onOpenBag;
 
   @override
   State<GaiaAddButton> createState() => _GaiaAddButtonState();
@@ -183,26 +186,113 @@ class _GaiaAddButtonState extends State<GaiaAddButton> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: const Duration(milliseconds: 260),
-    switchInCurve: Curves.easeOutBack,
-    // Keep the parent's width so the button stays as wide as a plain GaiaButton.
-    layoutBuilder: (current, previous) => Stack(
-      alignment: Alignment.center,
-      fit: StackFit.passthrough,
-      children: [...previous, ?current],
+  Widget build(BuildContext context) {
+    final done = _added || widget.inBag;
+    final label = _added ? 'Added' : (widget.inBag ? 'In bag' : widget.label);
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 260),
+      switchInCurve: Curves.easeOutBack,
+      // Lebar tombol mengikuti induknya, sama seperti GaiaButton biasa.
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.center,
+        fit: StackFit.passthrough,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(scale: animation, child: child),
+      ),
+      child: GaiaButton(
+        key: ValueKey(label),
+        label: label,
+        leadingIcon: done ? Icons.check : widget.leadingIcon,
+        backgroundColor: done ? GaiaColors.green : GaiaColors.red,
+        // Pakai fungsi kosong (bukan null) supaya warna hijaunya tidak
+        // berubah jadi abu-abu seperti tombol nonaktif.
+        onPressed: _added ? () {} : (widget.inBag ? _openBag : _tap),
+      ),
+    );
+  }
+
+  void _openBag() => widget.onOpenBag?.call();
+}
+
+/// Panel yang bisa dibuka-tutup (dipakai untuk "Filters"). Tingginya, ikon
+/// panah, dan isinya berubah pelan-pelan, tidak langsung loncat.
+class GaiaCollapsiblePanel extends StatelessWidget {
+  const GaiaCollapsiblePanel({
+    super.key,
+    required this.title,
+    required this.expanded,
+    required this.onToggle,
+    required this.child,
+  });
+
+  final String title;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  /// Isi panel, hanya ditampilkan saat [expanded].
+  final Widget child;
+
+  static const _duration = Duration(milliseconds: 280);
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: _duration,
+    curve: Curves.easeInOutCubic,
+    padding: expanded
+        ? const EdgeInsets.all(20)
+        : const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF9F8F5),
+      borderRadius: BorderRadius.circular(20),
     ),
-    transitionBuilder: (child, animation) => FadeTransition(
-      opacity: animation,
-      child: ScaleTransition(scale: animation, child: child),
-    ),
-    child: GaiaButton(
-      key: ValueKey(_added),
-      label: _added ? 'Added' : widget.label,
-      leadingIcon: _added ? Icons.check : widget.leadingIcon,
-      backgroundColor: _added ? GaiaColors.green : GaiaColors.red,
-      // A no-op (not null) keeps the green "Added" colours instead of the disabled grey.
-      onPressed: _added ? () {} : _tap,
+    child: AnimatedSize(
+      duration: _duration,
+      curve: Curves.easeInOutCubic,
+      alignment: Alignment.topCenter,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onToggle,
+            child: SizedBox(
+              height: expanded ? null : 40,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    title,
+                    style: GaiaText.body.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: expanded ? 0.5 : 0,
+                    duration: _duration,
+                    curve: Curves.easeInOutCubic,
+                    child: const Icon(
+                      Icons.keyboard_arrow_down,
+                      color: GaiaColors.greenDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // Isi memudar dulu, baru panelnya menciut (dan sebaliknya saat dibuka).
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: expanded
+                ? KeyedSubtree(key: const ValueKey('open'), child: child)
+                : const SizedBox.shrink(key: ValueKey('closed')),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -431,6 +521,16 @@ class GaiaBottomNavigation extends StatelessWidget {
   );
 }
 
+/// Susunan grid kartu produk yang sama di semua halaman: kolom selebar
+/// maksimal 250, jadi di HP 2 kolom dan di tablet otomatis lebih banyak.
+SliverGridDelegate gaiaProductGridDelegate({double mainSpacing = 24}) =>
+    SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 250,
+      mainAxisExtent: 330,
+      crossAxisSpacing: 16,
+      mainAxisSpacing: mainSpacing,
+    );
+
 /// Mobile product card: Figma product card component, with caller-supplied data.
 class GaiaProductCard extends StatelessWidget {
   const GaiaProductCard({
@@ -442,8 +542,9 @@ class GaiaProductCard extends StatelessWidget {
     required this.onTap,
     this.onAction,
     this.actionLabel = 'View item',
-    this.heroTag,
     this.onAdd,
+    this.inBag = false,
+    this.onOpenBag,
   });
 
   final String title;
@@ -453,10 +554,11 @@ class GaiaProductCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onAction;
   final String actionLabel;
-  final Object? heroTag;
 
   /// When set, the action becomes an optimistic [GaiaAddButton].
   final Future<bool> Function()? onAdd;
+  final bool inBag;
+  final VoidCallback? onOpenBag;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -471,26 +573,23 @@ class GaiaProductCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: gaiaHero(
-                heroTag,
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(26),
-                  child: ColoredBox(
-                    color: GaiaColors.greenHover,
-                    child: imageUrl == null || imageUrl!.isEmpty
-                        ? const Icon(
-                            Icons.checkroom_outlined,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: ColoredBox(
+                  color: GaiaColors.greenHover,
+                  child: imageUrl == null || imageUrl!.isEmpty
+                      ? const Icon(
+                          Icons.checkroom_outlined,
+                          color: GaiaColors.greenDark,
+                        )
+                      : Image.network(
+                          imageUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.broken_image_outlined,
                             color: GaiaColors.greenDark,
-                          )
-                        : Image.network(
-                            imageUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const Icon(
-                              Icons.broken_image_outlined,
-                              color: GaiaColors.greenDark,
-                            ),
                           ),
-                  ),
+                        ),
                 ),
               ),
             ),
@@ -528,7 +627,12 @@ class GaiaProductCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   if (onAdd != null)
-                    GaiaAddButton(label: actionLabel, onAdd: onAdd!)
+                    GaiaAddButton(
+                      label: actionLabel,
+                      onAdd: onAdd!,
+                      inBag: inBag,
+                      onOpenBag: onOpenBag,
+                    )
                   else
                     GaiaButton(label: actionLabel, onPressed: onAction),
                 ],

@@ -29,13 +29,25 @@ void openShoppingBag(BuildContext context) {
   });
 }
 
-/// Optimistic: the confirmation appears immediately and is withdrawn (with an
-/// error message) if the server rejects the change. Returns whether it stuck.
+bool isInBag(BuildContext context, Product product) =>
+    BagScope.maybeOf(context)?.contains(product.id) ?? false;
+
+/// Toast muncul langsung tanpa nunggu server, lalu ditarik lagi kalau server
+/// menolak. Mengembalikan true kalau produknya memang masuk (atau sudah ada).
 Future<bool> addProductToBag(BuildContext context, Product product) async {
   final bag = BagScope.maybeOf(context);
   if (bag == null) {
     showGaiaBagUnavailable(context);
     return false;
+  }
+  if (bag.contains(product.id)) {
+    showGaiaBagToast(
+      context,
+      '“${product.title}” sudah ada di bag',
+      onBag: () => openShoppingBag(context),
+      belowSearchBar: true,
+    );
+    return true;
   }
   final withdraw = showGaiaAddedToBag(
     context,

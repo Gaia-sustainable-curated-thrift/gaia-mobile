@@ -1,5 +1,3 @@
-import '../repositories/product_repository.dart';
-
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
@@ -7,6 +5,7 @@ import '../design_system/gaia_format.dart';
 import '../design_system/gaia_motion.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
+import '../repositories/product_repository.dart';
 import '../services/product_api.dart';
 import '../services/product_catalog_controller.dart';
 import 'product_catalog_view.dart';
@@ -35,6 +34,7 @@ class ProductHomePage extends StatefulWidget {
 }
 
 class _ProductHomePageState extends State<ProductHomePage> {
+  // Halaman ini hanya butuh produk terbaru, jadi tidak memakai fetchCatalog.
   late final ProductCatalogController _catalog = ProductCatalogController(
     () async => (
       products: await (widget.api ?? ProductApi()).fetchNewest(),
@@ -59,8 +59,8 @@ class _ProductHomePageState extends State<ProductHomePage> {
 
   void _openCollection({String? department, String? category}) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (routeContext) => ProductCollectionPage(
+      gaiaPageRoute<void>(
+        (routeContext) => ProductCollectionPage(
           title: department == null ? 'Picked For You' : 'Shop $department',
           department: department,
           initialCategory: category,
@@ -82,8 +82,8 @@ class _ProductHomePageState extends State<ProductHomePage> {
     if (query.trim().isEmpty) return;
     FocusScope.of(context).unfocus();
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (routeContext) => ProductSearchPage(
+      gaiaPageRoute<void>(
+        (routeContext) => ProductSearchPage(
           api: widget.api,
           initialQuery: query.trim(),
           onWishlist: () {
@@ -164,42 +164,8 @@ class _ProductHomePageState extends State<ProductHomePage> {
                           const SizedBox(height: 24),
                           ProductCatalogView(
                             controller: _catalog,
-                            builder: (context, catalog) {
-                              final products = [...catalog.products]
-                                ..sort((a, b) {
-                                  final time = (b.createdAt ?? DateTime(1970))
-                                      .compareTo(a.createdAt ?? DateTime(1970));
-                                  return time != 0
-                                      ? time
-                                      : b.id.compareTo(a.id);
-                                });
-                              if (products.length > 4) {
-                                products.removeRange(4, products.length);
-                              }
-                              if (products.isEmpty) {
-                                return const Text('Belum ada produk.');
-                              }
-                              return GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                gridDelegate:
-                                    const SliverGridDelegateWithMaxCrossAxisExtent(
-                                      maxCrossAxisExtent: 250,
-                                      mainAxisExtent: 330,
-                                      crossAxisSpacing: 16,
-                                      mainAxisSpacing: 16,
-                                    ),
-                                itemCount: products.length,
-                                itemBuilder: (context, index) =>
-                                    _HomeProductCard(
-                                      product: products[index],
-                                      api: widget.api,
-                                      onChanged: () {
-                                        if (mounted) _catalog.load();
-                                      },
-                                    ),
-                              );
-                            },
+                            builder: (context, catalog) =>
+                                _pickedForYou(catalog.products),
                           ),
                           const GaiaBottomScrollSpace(),
                         ],
@@ -211,6 +177,36 @@ class _ProductHomePageState extends State<ProductHomePage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Empat produk terbaru untuk bagian "Picked For You". Server sudah
+  /// mengirim yang terbaru, tapi server lama mengirim semuanya, jadi
+  /// diurutkan dan dipotong lagi di sini.
+  Widget _pickedForYou(List<Product> all) {
+    final newest = [...all]
+      ..sort((a, b) {
+        final byDate = (b.createdAt ?? DateTime(1970)).compareTo(
+          a.createdAt ?? DateTime(1970),
+        );
+        return byDate != 0 ? byDate : b.id.compareTo(a.id);
+      });
+    final products = newest.take(4).toList();
+    if (products.isEmpty) return const Text('Belum ada produk.');
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: gaiaProductGridDelegate(mainSpacing: 16),
+      itemCount: products.length,
+      itemBuilder: (context, index) => _HomeProductCard(
+        product: products[index],
+        api: widget.api,
+        // Produk diedit atau dihapus di halaman detail, muat ulang daftarnya.
+        onChanged: () {
+          if (mounted) _catalog.load();
+        },
       ),
     );
   }
@@ -500,13 +496,7 @@ class _HomeProductCard extends StatelessWidget {
     Future<void> openDetail() async {
       final changed = await Navigator.push<bool>(
         context,
-        gaiaPageRoute(
-          (_) => ProductDetailPage(
-            product: product,
-            api: api,
-            heroTag: productHeroTag(product.id),
-          ),
-        ),
+        gaiaPageRoute((_) => ProductDetailPage(product: product, api: api)),
       );
       if (changed == true) onChanged();
     }
@@ -516,10 +506,11 @@ class _HomeProductCard extends StatelessWidget {
       subtitle: conditionLabel(product.condition),
       price: 'Rp$price',
       imageUrl: product.imageUrl,
-      heroTag: productHeroTag(product.id),
       onTap: openDetail,
       actionLabel: 'Add to bag',
       onAdd: () => addProductToBag(context, product),
+      inBag: isInBag(context, product),
+      onOpenBag: () => openShoppingBag(context),
     );
   }
 }
