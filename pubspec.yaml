@@ -71,8 +71,6 @@ flutter:
     - family: PlusJakartaSans
       fonts:
         - asset: assets/fonts/PlusJakartaSans.ttf
-        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
-          weight: 600
     - family: CormorantGaramond
       fonts:
         - asset: assets/fonts/CormorantGaramond-Medium.ttf

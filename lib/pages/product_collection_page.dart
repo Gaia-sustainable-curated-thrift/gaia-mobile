@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/gaia_design.dart';
+import '../design_system/gaia_motion.dart';
 import '../design_system/gaia_price_condition_filter.dart';
 import '../models/product.dart';
 import '../models/product_labels.dart';
@@ -197,58 +198,76 @@ class _ProductCollectionPageState extends State<ProductCollectionPage> {
                               children: [
                                 if (catalog.offline)
                                   ListTile(
-                                    leading: const Icon(Icons.cloud_off_outlined),
-                                    title: const Text('Offline · Showing last saved catalog'),
-                                    trailing: TextButton(onPressed: _reload, child: const Text('Retry')),
+                                    leading: const Icon(
+                                      Icons.cloud_off_outlined,
+                                    ),
+                                    title: const Text(
+                                      'Offline · Showing last saved catalog',
+                                    ),
+                                    trailing: TextButton(
+                                      onPressed: _reload,
+                                      child: const Text('Retry'),
+                                    ),
                                   ),
                                 if (products.isEmpty)
-                                  const Text('Belum ada produk untuk kategori ini.')
-                                else GridView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              gridDelegate:
-                                  const SliverGridDelegateWithMaxCrossAxisExtent(
-                                    maxCrossAxisExtent: 250,
-                                    mainAxisExtent: 330,
-                                    crossAxisSpacing: 16,
-                                    mainAxisSpacing: 24,
-                                  ),
-                              itemCount: products.length,
-                              itemBuilder: (context, index) {
-                                final product = products[index];
-                                final price = product.price
-                                    .toString()
-                                    .replaceAllMapped(
-                                      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-                                      (m) => '${m[1]}.',
-                                    );
-                                Future<void> openDetail() async {
-                                  final changed = await Navigator.push<bool>(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ProductDetailPage(
-                                        product: product,
-                                        api: widget.api,
-                                      ),
-                                    ),
-                                  );
-                                  if (mounted && changed == true) {
-                                       _reload();
-                                  }
-                                }
+                                  const Text(
+                                    'Belum ada produk untuk kategori ini.',
+                                  )
+                                else
+                                  GridView.builder(
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    gridDelegate:
+                                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                                          maxCrossAxisExtent: 250,
+                                          mainAxisExtent: 330,
+                                          crossAxisSpacing: 16,
+                                          mainAxisSpacing: 24,
+                                        ),
+                                    itemCount: products.length,
+                                    itemBuilder: (context, index) {
+                                      final product = products[index];
+                                      final price = product.price
+                                          .toString()
+                                          .replaceAllMapped(
+                                            RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+                                            (m) => '${m[1]}.',
+                                          );
+                                      Future<void> openDetail() async {
+                                        final changed =
+                                            await Navigator.push<bool>(
+                                              context,
+                                              gaiaPageRoute(
+                                                (_) => ProductDetailPage(
+                                                  product: product,
+                                                  api: widget.api,
+                                                  heroTag: productHeroTag(
+                                                    product.id,
+                                                  ),
+                                                ),
+                                              ),
+                                            );
+                                        if (mounted && changed == true) {
+                                          _reload();
+                                        }
+                                      }
 
-                                return GaiaProductCard(
-                                  title: product.title,
-                                  subtitle: conditionLabel(product.condition),
-                                  price: 'Rp$price',
-                                  imageUrl: product.imageUrl,
-                                  onTap: openDetail,
-                                  actionLabel: 'Add to bag',
-                                  onAction: () =>
-                                      addProductToBag(context, product),
-                                );
-                              },
-                                ),
+                                      return GaiaProductCard(
+                                        heroTag: productHeroTag(product.id),
+                                        title: product.title,
+                                        subtitle: conditionLabel(
+                                          product.condition,
+                                        ),
+                                        price: 'Rp$price',
+                                        imageUrl: product.imageUrl,
+                                        onTap: openDetail,
+                                        actionLabel: 'Add to bag',
+                                        onAdd: () =>
+                                            addProductToBag(context, product),
+                                      );
+                                    },
+                                  ),
                               ],
                             );
                           },

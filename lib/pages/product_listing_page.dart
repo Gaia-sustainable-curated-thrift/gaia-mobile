@@ -35,6 +35,7 @@ class ProductListingPageState extends State<ProductListingPage> {
   String _condition = 'good';
   bool _showCategories = false;
   bool _busy = false;
+  int _step = 0;
   bool get _editing => widget.product != null;
 
   Future<bool> confirmLeave() async {
@@ -172,6 +173,7 @@ class ProductListingPageState extends State<ProductListingPage> {
         _photos.clear();
         _category = null;
         _condition = 'good';
+        _step = 0;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Your item has been listed.')),
@@ -238,273 +240,39 @@ class ProductListingPageState extends State<ProductListingPage> {
                           ),
                         ),
                         const SizedBox(height: 24),
-                        if (!_editing) _label('Select maximum 5 photos'),
-                        if (_photos.length > 1)
-                          const Text(
-                            'Hold and drag to reorder, or tap Set cover.',
-                            style: TextStyle(
-                              fontFamily: 'PlusJakartaSans',
-                              fontSize: 12,
-                              color: GaiaColors.greenDark,
-                            ),
-                          ),
-                        const SizedBox(height: 12),
-                        if (_photos.isNotEmpty) ...[
-                          GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  mainAxisExtent: 173,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
+                        _stepHeader(),
+                        const SizedBox(height: 16),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 250),
+                          alignment: Alignment.topCenter,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 250),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(
+                                    position: Tween(
+                                      begin: const Offset(.06, 0),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
                                 ),
-                            itemCount: _photos.length,
-                            itemBuilder: (context, index) =>
-                                _draggablePhoto(index),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        if (!_editing && _photos.length < 5)
-                          InkWell(
-                            onTap: _busy ? null : _addPhotos,
-                            borderRadius: BorderRadius.circular(24),
-                            child: Container(
-                              height: 64,
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 4,
-                                ),
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              child: const Icon(
-                                Icons.add,
-                                color: GaiaColors.green,
-                                size: 32,
+                            child: KeyedSubtree(
+                              key: ValueKey(_steps[_step]),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: switch (_steps[_step]) {
+                                  'Photos' => _photosStep(),
+                                  'Details' => _detailsStep(),
+                                  _ => _reviewStep(),
+                                },
                               ),
                             ),
                           ),
-                        const SizedBox(height: 24),
-                        _label('Select category'),
-                        const SizedBox(height: 8),
-                        InkWell(
-                          onTap: () => setState(() {
-                            _showCategories = !_showCategories;
-                            if (_showCategories) {
-                              _categories ??= _api.fetchCategories();
-                            }
-                          }),
-                          child: Container(
-                            height: 48,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: GaiaColors.red),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    _category == null
-                                        ? 'Select category'
-                                        : [
-                                            if (_category!
-                                                .department
-                                                .isNotEmpty)
-                                              _category!.department,
-                                            categoryLabel(_category!.name),
-                                          ].join(' · '),
-                                    style: GaiaText.body,
-                                  ),
-                                ),
-                                Icon(
-                                  _showCategories
-                                      ? Icons.keyboard_arrow_up
-                                      : Icons.keyboard_arrow_down,
-                                  color: GaiaColors.green,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (_showCategories) ...[
-                          const SizedBox(height: 8),
-                          FutureBuilder<List<ProductCategory>>(
-                            future: _categories,
-                            builder: (context, snapshot) {
-                              if (snapshot.connectionState !=
-                                  ConnectionState.done) {
-                                return const Center(
-                                  child: CircularProgressIndicator(),
-                                );
-                              }
-                              if (snapshot.hasError) {
-                                return Column(
-                                  children: [
-                                    const Text(
-                                      'Categories could not be loaded.',
-                                    ),
-                                    TextButton(
-                                      onPressed: () => setState(() {
-                                        _categories = _api.fetchCategories();
-                                      }),
-                                      child: const Text('Try again'),
-                                    ),
-                                  ],
-                                );
-                              }
-                              final values = snapshot.data ?? [];
-                              if (values.isEmpty) {
-                                return const Text(
-                                  'No categories are available.',
-                                );
-                              }
-                              return Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (values.any(
-                                      (category) => category.fromCatalog,
-                                    ))
-                                      const Padding(
-                                        padding: EdgeInsets.only(bottom: 12),
-                                        child: Text(
-                                          'Showing categories found in the current catalog.',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: GaiaColors.greenDark,
-                                          ),
-                                        ),
-                                      ),
-                                    for (final department in [
-                                      'Women',
-                                      'Men',
-                                    ]) ...[
-                                      _label(department),
-                                      const SizedBox(height: 8),
-                                      for (final category in values.where(
-                                        (c) =>
-                                            c.department.toLowerCase() ==
-                                            department.toLowerCase(),
-                                      ))
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 8,
-                                          ),
-                                          child: InkWell(
-                                            onTap: () => setState(() {
-                                              _category = category;
-                                              _showCategories = false;
-                                            }),
-                                            child: Container(
-                                              height: 44,
-                                              alignment: Alignment.centerLeft,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: GaiaColors.greenLight,
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                categoryLabel(category.name),
-                                                style: GaiaText.body.copyWith(
-                                                  color: GaiaColors.green,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                        const SizedBox(height: 24),
-                        _label('Listing title'),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _title,
-                          maxLength: 200,
-                          decoration: _decoration('Listing title'),
-                          validator: (value) =>
-                              value == null || value.trim().isEmpty
-                              ? 'Enter a listing title.'
-                              : null,
                         ),
                         const SizedBox(height: 24),
-                        _label('Condition'),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final condition in [
-                              'excellent',
-                              'good',
-                              'signs_of_wear',
-                            ])
-                              ChoiceChip(
-                                label: Text(
-                                  conditionLabel(condition),
-                                  style: GaiaText.button.copyWith(
-                                    color: GaiaColors.greenDark,
-                                  ),
-                                ),
-                                selected: _condition == condition,
-                                onSelected: (_) =>
-                                    setState(() => _condition = condition),
-                                selectedColor: GaiaColors.greenActive,
-                                showCheckmark: false,
-                                shape: RoundedRectangleBorder(
-                                  side: const BorderSide(
-                                    color: GaiaColors.greenDark,
-                                    width: 2,
-                                  ),
-                                  borderRadius: BorderRadius.circular(24),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        _label('Price'),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _price,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [_PriceFormatter()],
-                          decoration: _decoration('Price'),
-                          validator: (value) {
-                            final price = int.tryParse(
-                              (value ?? '').replaceAll('.', ''),
-                            );
-                            return price == null ||
-                                    price < 1 ||
-                                    price > 2147483647
-                                ? 'Enter a valid price.'
-                                : null;
-                          },
-                        ),
-                        const SizedBox(height: 24),
-                        GaiaButton(
-                          label: _busy
-                              ? 'Saving...'
-                              : (_editing ? 'Save changes' : 'List item'),
-                          onPressed: _busy ? null : _submit,
-                        ),
+                        _stepButtons(),
                         const GaiaBottomScrollSpace(),
                       ],
                     ),
@@ -517,6 +285,378 @@ class ProductListingPageState extends State<ProductListingPage> {
       ),
     ),
   );
+
+  List<String> get _steps => [if (!_editing) 'Photos', 'Details', 'Review'];
+
+  Widget _stepHeader() => Row(
+    children: [
+      for (var i = 0; i < _steps.length; i++) ...[
+        if (i > 0)
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              height: 2,
+              color: i <= _step ? GaiaColors.green : GaiaColors.greenActive,
+            ),
+          ),
+        Semantics(
+          label: 'Step ${i + 1}: ${_steps[i]}',
+          selected: i == _step,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: i == _step ? GaiaColors.green : Colors.white,
+              borderRadius: BorderRadius.circular(100),
+              border: Border.all(
+                color: i <= _step ? GaiaColors.green : GaiaColors.greenActive,
+                width: 2,
+              ),
+            ),
+            child: Text(
+              '${i + 1}. ${_steps[i]}',
+              style: GaiaText.button.copyWith(
+                color: i == _step ? Colors.white : GaiaColors.greenDark,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+
+  List<Widget> _photosStep() => [
+    if (!_editing) _label('Select maximum 5 photos'),
+    if (_photos.length > 1)
+      const Text(
+        'Hold and drag to reorder, or tap Set cover.',
+        style: TextStyle(
+          fontFamily: 'PlusJakartaSans',
+          fontSize: 12,
+          color: GaiaColors.greenDark,
+        ),
+      ),
+    const SizedBox(height: 12),
+    if (_photos.isNotEmpty) ...[
+      GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 220,
+          mainAxisExtent: 173,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+        ),
+        itemCount: _photos.length,
+        itemBuilder: (context, index) => _draggablePhoto(index),
+      ),
+      const SizedBox(height: 12),
+    ],
+    if (!_editing && _photos.length < 5)
+      InkWell(
+        onTap: _busy ? null : _addPhotos,
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          height: 64,
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.white, width: 4),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: const Icon(Icons.add, color: GaiaColors.green, size: 32),
+        ),
+      ),
+  ];
+
+  List<Widget> _detailsStep() => [
+    _label('Select category'),
+    const SizedBox(height: 8),
+    InkWell(
+      onTap: () => setState(() {
+        _showCategories = !_showCategories;
+        if (_showCategories) {
+          _categories ??= _api.fetchCategories();
+        }
+      }),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: GaiaColors.red),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _category == null
+                    ? 'Select category'
+                    : [
+                        if (_category!.department.isNotEmpty)
+                          _category!.department,
+                        categoryLabel(_category!.name),
+                      ].join(' · '),
+                style: GaiaText.body,
+              ),
+            ),
+            Icon(
+              _showCategories
+                  ? Icons.keyboard_arrow_up
+                  : Icons.keyboard_arrow_down,
+              color: GaiaColors.green,
+            ),
+          ],
+        ),
+      ),
+    ),
+    if (_showCategories) ...[
+      const SizedBox(height: 8),
+      FutureBuilder<List<ProductCategory>>(
+        future: _categories,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Column(
+              children: [
+                const Text('Categories could not be loaded.'),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _categories = _api.fetchCategories();
+                  }),
+                  child: const Text('Try again'),
+                ),
+              ],
+            );
+          }
+          final values = snapshot.data ?? [];
+          if (values.isEmpty) {
+            return const Text('No categories are available.');
+          }
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (values.any((category) => category.fromCatalog))
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Showing categories found in the current catalog.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: GaiaColors.greenDark,
+                      ),
+                    ),
+                  ),
+                for (final department in ['Women', 'Men']) ...[
+                  _label(department),
+                  const SizedBox(height: 8),
+                  for (final category in values.where(
+                    (c) =>
+                        c.department.toLowerCase() == department.toLowerCase(),
+                  ))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: InkWell(
+                        onTap: () => setState(() {
+                          _category = category;
+                          _showCategories = false;
+                        }),
+                        child: Container(
+                          height: 44,
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: GaiaColors.greenLight,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            categoryLabel(category.name),
+                            style: GaiaText.body.copyWith(
+                              color: GaiaColors.green,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    ],
+    const SizedBox(height: 24),
+    _label('Listing title'),
+    const SizedBox(height: 8),
+    TextFormField(
+      controller: _title,
+      maxLength: 200,
+      decoration: _decoration('Listing title'),
+      validator: (value) => value == null || value.trim().isEmpty
+          ? 'Enter a listing title.'
+          : null,
+    ),
+    const SizedBox(height: 24),
+    _label('Condition'),
+    const SizedBox(height: 8),
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final condition in ['excellent', 'good', 'signs_of_wear'])
+          ChoiceChip(
+            label: Text(
+              conditionLabel(condition),
+              style: GaiaText.button.copyWith(color: GaiaColors.greenDark),
+            ),
+            selected: _condition == condition,
+            onSelected: (_) => setState(() => _condition = condition),
+            selectedColor: GaiaColors.greenActive,
+            showCheckmark: false,
+            shape: RoundedRectangleBorder(
+              side: const BorderSide(color: GaiaColors.greenDark, width: 2),
+              borderRadius: BorderRadius.circular(24),
+            ),
+          ),
+      ],
+    ),
+    const SizedBox(height: 24),
+    _label('Price'),
+    const SizedBox(height: 8),
+    TextFormField(
+      controller: _price,
+      keyboardType: TextInputType.number,
+      inputFormatters: [_PriceFormatter()],
+      decoration: _decoration('Price'),
+      validator: (value) {
+        final price = int.tryParse((value ?? '').replaceAll('.', ''));
+        return price == null || price < 1 || price > 2147483647
+            ? 'Enter a valid price.'
+            : null;
+      },
+    ),
+  ];
+
+  String get _categoryText => _category == null
+      ? '—'
+      : [
+          if (_category!.department.isNotEmpty) _category!.department,
+          categoryLabel(_category!.name),
+        ].join(' · ');
+
+  List<Widget> _reviewStep() => [
+    _label('Review your listing'),
+    const SizedBox(height: 8),
+    Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_photos.isNotEmpty)
+            SizedBox(
+              height: 72,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _photos.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 72,
+                    child: FutureBuilder<Uint8List>(
+                      future: _photos[i].readAsBytes(),
+                      builder: (_, snapshot) => snapshot.hasData
+                          ? Image.memory(snapshot.data!, fit: BoxFit.cover)
+                          : const ColoredBox(color: GaiaColors.greenHover),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (_photos.isNotEmpty) const SizedBox(height: 12),
+          _summaryRow('Title', _title.text.trim()),
+          _summaryRow('Category', _categoryText),
+          _summaryRow('Condition', conditionLabel(_condition)),
+          _summaryRow('Price', 'Rp${_price.text}'),
+          if (!_editing) _summaryRow('Photos', '${_photos.length} selected'),
+        ],
+      ),
+    ),
+  ];
+
+  Widget _summaryRow(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 96,
+          child: Text(
+            label,
+            style: GaiaText.body.copyWith(color: GaiaColors.greenDark),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: GaiaText.body.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Validates the current step before moving on.
+  void _next() {
+    if (_steps[_step] == 'Details') {
+      if (!_form.currentState!.validate()) return;
+      if (_category == null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Select a category.')));
+        return;
+      }
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _step++);
+  }
+
+  void _previous() {
+    FocusScope.of(context).unfocus();
+    setState(() => _step--);
+  }
+
+  Widget _stepButtons() {
+    final last = _step == _steps.length - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GaiaButton(
+          label: last
+              ? (_busy
+                    ? 'Saving...'
+                    : (_editing ? 'Save changes' : 'List item'))
+              : 'Next',
+          onPressed: _busy ? null : (last ? _submit : _next),
+        ),
+        if (_step > 0)
+          TextButton(
+            onPressed: _busy ? null : _previous,
+            child: const Text('Back'),
+          ),
+      ],
+    );
+  }
 
   Widget _label(String text) => Text(
     text,

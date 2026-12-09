@@ -32,6 +32,14 @@ class ProductApi {
     } on http.ClientException {
       // A missing endpoint on older deployments can be blocked by browser CORS
       // before Dart can inspect its 404 status.
+    } on TimeoutException {
+      final cached = await _cachedCategories();
+      if (cached != null) return cached;
+      rethrow;
+    }
+    if (response != null && response.statusCode >= 500) {
+      final cached = await _cachedCategories();
+      if (cached != null) return cached;
     }
     if (response == null || response.statusCode == 404) {
       // Older deployments lack the categories endpoint. Use only IDs actually
@@ -60,9 +68,29 @@ class ProductApi {
     }
     final data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! List) throw Exception('Format kategori tidak sesuai.');
-    return data
+    final categories = data
         .map((row) => ProductCategory.fromJson(row as Map<String, dynamic>))
         .toList();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_categoriesKey, jsonEncode(data));
+    } catch (_) {}
+    return categories;
+  }
+
+  static const _categoriesKey = 'gaia_product_categories_v1:$endpoint';
+
+  Future<List<ProductCategory>?> _cachedCategories() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_categoriesKey);
+      if (raw == null) return null;
+      return (jsonDecode(raw) as List)
+          .map((row) => ProductCategory.fromJson(row as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Product> createListing({
@@ -160,9 +188,48 @@ class ProductApi {
     }
   }
 
-  Future<List<Product>> fetchProducts() async {
-    final response = await _get(Uri.parse(endpoint))
-        .timeout(const Duration(seconds: 15));
+  Future<List<Product>> fetchProducts() => _fetchList(Uri.parse(endpoint));
+
+  /// Asks the server to search and filter (`?search=`, `?department=`,
+  /// `?condition=`, `?min_price=`, `?max_price=`, `?ordering=`) so the phone
+  /// downloads only matching products. Older servers ignore unknown
+  /// parameters and return everything; callers still re-check locally.
+  Future<List<Product>> searchProducts({
+    String query = '',
+    Set<String> departments = const {},
+    Set<String> conditions = const {},
+    int? minPrice,
+    int? maxPrice,
+    String? ordering,
+  }) {
+    final params = <String, String>{
+      if (query.trim().isNotEmpty) 'search': query.trim(),
+      // The server takes one department; both selected means "no filter".
+      if (departments.length == 1) 'department': departments.first,
+      if (conditions.isNotEmpty) 'condition': conditions.join(','),
+      if (minPrice != null) 'min_price': '$minPrice',
+      if (maxPrice != null) 'max_price': '$maxPrice',
+      'ordering': ?ordering,
+    };
+    return _fetchList(Uri.parse(endpoint).replace(queryParameters: params));
+  }
+
+  /// The newest listings only. The server sorts and sends one small page, so
+  /// the home screen and "Also see" no longer download the whole catalog.
+  /// An older server ignores the parameters and returns everything; callers
+  /// sort and trim locally as well.
+  Future<List<Product>> fetchNewest({int limit = 4}) => _fetchList(
+    Uri.parse(endpoint).replace(
+      queryParameters: {'ordering': '-created_at', 'page_size': '$limit'},
+    ),
+    firstPageOnly: true,
+  );
+
+  Future<List<Product>> _fetchList(
+    Uri uri, {
+    bool firstPageOnly = false,
+  }) async {
+    final response = await _get(uri).timeout(const Duration(seconds: 15));
 
     if (response.statusCode >= 500) {
       throw _CatalogServerUnavailable(response.statusCode);
@@ -171,22 +238,82 @@ class ProductApi {
       throw Exception('Server mengembalikan status ${response.statusCode}.');
     }
 
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    final rows = decoded is List ? decoded : (decoded['results'] as List);
+    var decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    final rows = <dynamic>[];
+    // DRF pagination: keep following `next` (bounded) so no page is dropped.
+    for (var page = 0; page < 20; page++) {
+      if (decoded is List) {
+        rows.addAll(decoded);
+        break;
+      }
+      rows.addAll(decoded['results'] as List);
+      final next = decoded['next'];
+      if (firstPageOnly || next is! String || next.isEmpty) break;
+      final nextResponse = await _get(Uri.parse(next))
+          .timeout(const Duration(seconds: 15));
+      if (nextResponse.statusCode != 200) break;
+      decoded = jsonDecode(utf8.decode(nextResponse.bodyBytes));
+    }
     return rows
         .map((row) => Product.fromJson(row as Map<String, dynamic>))
         .toList();
   }
 
+  /// Detail pages fall back to the last saved copy when the network fails,
+  /// so a product opened once stays readable offline.
   Future<Product> fetchProduct(int id) async {
-    final response = await _get(_productUri(id))
-        .timeout(const Duration(seconds: 15));
+    final http.Response response;
+    try {
+      response = await _get(_productUri(id))
+          .timeout(const Duration(seconds: 15));
+    } on http.ClientException {
+      return await _cachedProduct(id) ?? (throw _offlineError());
+    } on TimeoutException {
+      return await _cachedProduct(id) ?? (throw _offlineError());
+    }
+    if (response.statusCode >= 500) {
+      final cached = await _cachedProduct(id);
+      if (cached != null) return cached;
+    }
     if (response.statusCode != 200) {
       throw Exception('Server mengembalikan status ${response.statusCode}.');
     }
-    return Product.fromJson(
-      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
-    );
+    final json =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    await _storeProduct(id, json);
+    return Product.fromJson(json);
+  }
+
+  Exception _offlineError() =>
+      Exception('Tidak ada koneksi dan produk belum tersimpan di perangkat.');
+
+  String _productKey(int id) => 'gaia_product_detail_v1:$endpoint:$id';
+
+  Future<void> _storeProduct(int id, Map<String, dynamic> json) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_productKey(id), jsonEncode(json));
+    } catch (_) {
+      // Storage failure does not prevent displaying fresh data.
+    }
+  }
+
+  Future<Product?> _cachedProduct(int id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_productKey(id));
+      if (raw == null) return null;
+      return Product.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _discardProduct(int id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_productKey(id));
+    } catch (_) {}
   }
 
   Uri _productUri(int id) {
@@ -232,6 +359,7 @@ class ProductApi {
     })().timeout(const Duration(seconds: 20));
     if (response.statusCode == expectedStatus) {
       await _discardCatalog();
+      await _discardProduct(id);
       return;
     }
     final fallback = 'Perubahan listing gagal (${response.statusCode}).';
