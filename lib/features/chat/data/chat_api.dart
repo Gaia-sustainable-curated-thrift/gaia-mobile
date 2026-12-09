@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../models/chat.dart';
+import '../domain/entities/chat.dart';
+import '../domain/repositories/chat_repository.dart';
+import 'chat_mapper.dart';
 
 class ChatApiException implements Exception {
   const ChatApiException(this.message, {this.sessionExpired = false});
@@ -17,10 +19,10 @@ class ChatApiException implements Exception {
 }
 
 /// Semua HTTP modul Chat (`/api/chat/`). Token diambil dari `UserSession`.
-class ChatApi {
+class ChatApi implements ChatRepository {
   ChatApi({http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
-        _base = Uri.parse(baseUrl ?? endpoint);
+    : _client = client ?? http.Client(),
+      _base = Uri.parse(baseUrl ?? endpoint);
 
   static const endpoint = String.fromEnvironment(
     'GAIA_CHAT_API_URL',
@@ -32,43 +34,60 @@ class ChatApi {
 
   // Inbox dan chat
 
+  @override
   Future<List<Conversation>> fetchConversations(
     String token, {
     String query = '',
     bool unreadOnly = false,
   }) async {
-    final rows = await _json('GET', 'conversations/', token, query: {
-      if (query.isNotEmpty) 'q': query,
-      if (unreadOnly) 'filter': 'unread',
-    }) as List;
+    final rows = await _json(
+      'GET',
+      'conversations/',
+      token,
+      query: {
+        if (query.isNotEmpty) 'q': query,
+        if (unreadOnly) 'filter': 'unread',
+      },
+    ) as List;
     return rows
-        .map((row) => Conversation.fromJson(row as Map<String, dynamic>))
+        .map((row) => ChatMapper.conversation(row as Map<String, dynamic>))
         .toList();
   }
 
+  @override
   Future<Conversation> fetchConversation(String token, int id) async =>
-      Conversation.fromJson(
-        await _json('GET', 'conversations/$id/', token)
-            as Map<String, dynamic>,
+      ChatMapper.conversation(
+        await _json('GET', 'conversations/$id/', token) as Map<String, dynamic>,
       );
 
+  @override
   Future<int> unreadCount(String token) async {
-    final body = await _json('GET', 'conversations/unread-count/', token)
-        as Map<String, dynamic>;
+    final body = await _json(
+      'GET',
+      'conversations/unread-count/',
+      token,
+    ) as Map<String, dynamic>;
     return (body['unread'] as num?)?.toInt() ?? 0;
   }
 
   /// Buka chat produk ([productId]), chat pesanan ([orderId]), atau Gaia Care.
-  Future<Conversation> start(String token, {int? productId, int? orderId}) async =>
-      Conversation.fromJson(
-        await _json('POST', 'conversations/start/', token, data: {
-          'product_id': ?productId,
-          'order_id': ?orderId,
-        }) as Map<String, dynamic>,
-      );
+  @override
+  Future<Conversation> start(
+    String token, {
+    int? productId,
+    int? orderId,
+  }) async => ChatMapper.conversation(
+    await _json(
+      'POST',
+      'conversations/start/',
+      token,
+      data: {'product_id': ?productId, 'order_id': ?orderId},
+    ) as Map<String, dynamic>,
+  );
 
   // Pesan
 
+  @override
   Future<List<ChatMessage>> fetchMessages(
     String token,
     int conversationId, {
@@ -81,64 +100,70 @@ class ChatApi {
       query: after > 0 ? {'after': '$after'} : null,
     ) as List;
     return rows
-        .map((row) => ChatMessage.fromJson(row as Map<String, dynamic>))
+        .map((row) => ChatMapper.message(row as Map<String, dynamic>))
         .toList();
   }
 
+  @override
   Future<ChatMessage> sendText(String token, int conversationId, String body) =>
       _sendMessage(token, conversationId, {'kind': 'text', 'body': body});
 
+  @override
   Future<ChatMessage> sendOffer(String token, int conversationId, int price) =>
-      _sendMessage(
-          token, conversationId, {'kind': 'offer', 'offer_price': price});
+      _sendMessage(token, conversationId, {
+        'kind': 'offer',
+        'offer_price': price,
+      });
 
+  @override
   Future<ChatMessage> sendImage(
     String token,
     int conversationId,
     List<int> bytes,
     String filename,
   ) async {
-    final request = http.MultipartRequest(
-      'POST',
-      _base.resolve('conversations/$conversationId/messages/'),
-    )
-      ..fields['kind'] = 'image'
-      ..files.add(
-          http.MultipartFile.fromBytes('image', bytes, filename: filename));
-    return ChatMessage.fromJson(
+    final request =
+        http.MultipartRequest(
+            'POST',
+            _base.resolve('conversations/$conversationId/messages/'),
+          )
+          ..fields['kind'] = 'image'
+          ..files.add(
+            http.MultipartFile.fromBytes('image', bytes, filename: filename),
+          );
+    return ChatMapper.message(
       await _send(request, token) as Map<String, dynamic>,
     );
   }
 
   /// Seller menerima ([accept] true) atau menolak penawaran.
+  @override
   Future<ChatMessage> respondOffer(
     String token,
     int conversationId,
     int messageId, {
     required bool accept,
-  }) async =>
-      ChatMessage.fromJson(
-        await _json(
-          'POST',
-          'conversations/$conversationId/offers/$messageId/',
-          token,
-          data: {'action': accept ? 'accept' : 'decline'},
-        ) as Map<String, dynamic>,
-      );
+  }) async => ChatMapper.message(
+    await _json(
+      'POST',
+      'conversations/$conversationId/offers/$messageId/',
+      token,
+      data: {'action': accept ? 'accept' : 'decline'},
+    ) as Map<String, dynamic>,
+  );
 
   Future<ChatMessage> _sendMessage(
     String token,
     int conversationId,
     Map<String, dynamic> data,
-  ) async =>
-      ChatMessage.fromJson(
-        await _json(
-          'POST',
-          'conversations/$conversationId/messages/',
-          token,
-          data: data,
-        ) as Map<String, dynamic>,
-      );
+  ) async => ChatMapper.message(
+    await _json(
+      'POST',
+      'conversations/$conversationId/messages/',
+      token,
+      data: data,
+    ) as Map<String, dynamic>,
+  );
 
   // HTTP
 
@@ -168,9 +193,8 @@ class ChatApi {
       ..headers['Authorization'] = 'Token $token';
     try {
       final response = await (() async => http.Response.fromStream(
-            await _client.send(request),
-          ))()
-          .timeout(const Duration(seconds: 20));
+        await _client.send(request),
+      ))().timeout(const Duration(seconds: 20));
       final Object? body = response.bodyBytes.isEmpty
           ? null
           : jsonDecode(utf8.decode(response.bodyBytes));
@@ -178,7 +202,8 @@ class ChatApi {
         return body;
       }
       final detail = body is Map ? '${body['detail'] ?? ''}' : '';
-      final expired = response.statusCode == 401 ||
+      final expired =
+          response.statusCode == 401 ||
           (response.statusCode == 403 &&
               detail.toLowerCase().contains('credentials'));
       if (expired) {
@@ -193,20 +218,23 @@ class ChatApi {
       throw ChatApiException(
         body is Map
             ? body.values
-                .map((value) => value is List ? value.join(' ') : '$value')
-                .join('\n')
+                  .map((value) => value is List ? value.join(' ') : '$value')
+                  .join('\n')
             : 'Permintaan chat gagal (${response.statusCode}).',
       );
     } on TimeoutException {
       throw const ChatApiException('Server terlalu lama merespons. Coba lagi.');
     } on http.ClientException {
       throw const ChatApiException(
-          'Tidak dapat terhubung. Periksa koneksi internet.');
+        'Tidak dapat terhubung. Periksa koneksi internet.',
+      );
     } on FormatException {
       throw const ChatApiException(
-          'Respons server tidak sesuai. Coba lagi nanti.');
+        'Respons server tidak sesuai. Coba lagi nanti.',
+      );
     }
   }
 
+  @override
   void close() => _client.close();
 }

@@ -4,21 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:gaia_mobile/models/product.dart';
-import 'package:gaia_mobile/models/user_profile.dart';
-import 'package:gaia_mobile/pages/chat_page.dart';
-import 'package:gaia_mobile/pages/chat_room_page.dart';
-import 'package:gaia_mobile/pages/product_page.dart';
-import 'package:gaia_mobile/services/chat_api.dart';
-import 'package:gaia_mobile/services/user_api.dart';
-import 'package:gaia_mobile/services/user_session.dart';
-import 'package:gaia_mobile/theme/gaia_theme.dart';
+import 'package:gaia_mobile/features/product/domain/entities/product.dart';
+import 'package:gaia_mobile/features/user/domain/entities/user_profile.dart';
+import 'package:gaia_mobile/features/chat/presentation/pages/chat_page.dart';
+import 'package:gaia_mobile/features/chat/presentation/pages/chat_room_page.dart';
+import 'package:gaia_mobile/features/product/presentation/pages/product_page.dart';
+import 'package:gaia_mobile/features/chat/data/chat_api.dart';
+import 'package:gaia_mobile/features/user/data/user_api.dart';
+import 'package:gaia_mobile/features/user/data/user_session.dart';
+import 'package:gaia_mobile/core/theme/gaia_theme.dart';
+
+import '../../support/routed_app.dart';
 
 http.Response json(Object body, [int status = 200]) => http.Response(
-      jsonEncode(body),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
 
 /// Backend chat palsu di memori, meniru `/api/chat/`.
 class FakeChatServer {
@@ -39,23 +41,23 @@ class FakeChatServer {
   ];
 
   Map<String, dynamic> get conversation => {
-        'id': 5,
-        'kind': 'product',
-        'title': role == 'buyer' ? 'Studio Terra' : 'buyer',
-        'initials': 'ST',
-        'preview': messages.last['body'],
-        'last_at': '2026-12-08T10:00:00Z',
-        'unread': 1,
-        'role': role,
-        'can_offer': role == 'buyer',
-        'order_number': null,
-        'product': {
-          'id': 3,
-          'title': 'The Everyday Tote',
-          'price': 289000,
-          'image': null,
-        },
-      };
+    'id': 5,
+    'kind': 'product',
+    'title': role == 'buyer' ? 'Studio Terra' : 'buyer',
+    'initials': 'ST',
+    'preview': messages.last['body'],
+    'last_at': '2026-12-08T10:00:00Z',
+    'unread': 1,
+    'role': role,
+    'can_offer': role == 'buyer',
+    'order_number': null,
+    'product': {
+      'id': 3,
+      'title': 'The Everyday Tote',
+      'price': 289000,
+      'image': null,
+    },
+  };
 
   Future<http.Response> handle(http.Request request) async {
     requests.add(request);
@@ -122,9 +124,10 @@ Future<UserSession> pumpChat(
   await tester.pumpWidget(
     UserScope(
       session: session,
-      child: MaterialApp(
+      child: routedApp(
         theme: GaiaTheme.light,
-        home: home ??
+        home:
+            home ??
             Scaffold(
               body: ChatPage(api: api, pollInterval: const Duration(hours: 1)),
             ),
@@ -136,16 +139,16 @@ Future<UserSession> pumpChat(
 }
 
 void main() {
-  testWidgets('guest sees login prompt and no request is sent',
-      (tester) async {
+  testWidgets('guest sees login prompt and no request is sent', (tester) async {
     final server = FakeChatServer();
     await pumpChat(tester, signedIn: false, server: server);
     expect(find.text('Masuk untuk membuka chat'), findsOneWidget);
     expect(server.requests, isEmpty);
   });
 
-  testWidgets('inbox opens a conversation and sends a message with token',
-      (tester) async {
+  testWidgets('inbox opens a conversation and sends a message with token', (
+    tester,
+  ) async {
     final server = FakeChatServer();
     await pumpChat(tester, server: server);
 
@@ -167,7 +170,9 @@ void main() {
     expect(sent.method, 'POST');
     expect(jsonDecode(sent.body), {'kind': 'text', 'body': 'Bisa COD?'});
     expect(
-      server.requests.every((r) => r.headers['Authorization'] == 'Token buyer-token'),
+      server.requests.every(
+        (r) => r.headers['Authorization'] == 'Token buyer-token',
+      ),
       isTrue,
     );
     // Pop to dispose the room's polling timer.
@@ -183,12 +188,17 @@ void main() {
 
     await tester.tap(find.byTooltip('Ajukan penawaran'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Harga tawaran'), '250000');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Harga tawaran'),
+      '250000',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Kirim'));
     await tester.pumpAndSettle();
 
-    expect(jsonDecode(server.requests.last.body),
-        {'kind': 'offer', 'offer_price': 250000});
+    expect(jsonDecode(server.requests.last.body), {
+      'kind': 'offer',
+      'offer_price': 250000,
+    });
     expect(find.text('Rp250.000'), findsOneWidget);
     expect(find.text('Menunggu jawaban'), findsOneWidget);
     expect(find.text('Terima'), findsNothing); // buyer tidak bisa menjawab
@@ -216,7 +226,10 @@ void main() {
     await tester.tap(find.text('Terima'));
     await tester.pumpAndSettle();
 
-    expect(server.requests.any((r) => r.url.path.endsWith('/offers/2/')), isTrue);
+    expect(
+      server.requests.any((r) => r.url.path.endsWith('/offers/2/')),
+      isTrue,
+    );
     expect(find.text('Diterima'), findsOneWidget);
     expect(find.text('Terima'), findsNothing);
     await tester.pageBack();
@@ -229,8 +242,9 @@ void main() {
     expect(find.text('Masuk untuk membuka chat'), findsOneWidget);
   });
 
-  testWidgets('product detail shows Chat Seller and asks guests to log in',
-      (tester) async {
+  testWidgets('product detail shows Chat Seller and asks guests to log in', (
+    tester,
+  ) async {
     await pumpChat(
       tester,
       signedIn: false,
@@ -254,7 +268,10 @@ void main() {
     );
     await tester.tap(find.text('Chat Seller'));
     await tester.pump();
-    expect(find.text('Masuk melalui tab Akun untuk memulai chat.'), findsOneWidget);
+    expect(
+      find.text('Masuk melalui tab Akun untuk memulai chat.'),
+      findsOneWidget,
+    );
     expect(find.byType(ChatStartButton), findsOneWidget);
   });
 }

@@ -1,13 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../models/chat.dart';
-import '../services/chat_api.dart';
-import '../services/user_session.dart';
-import '../theme/gaia_theme.dart';
+import '../../domain/entities/chat.dart';
+import '../../data/chat_api.dart';
+import '../../domain/repositories/chat_repository.dart';
+import '../../domain/usecases/chat_usecases.dart';
+import '../../../user/data/user_session.dart';
+import '../../../../core/theme/gaia_theme.dart';
 import 'chat_page.dart';
 
 /// Ruang chat: isi percakapan, kirim teks/foto, dan tawar-menawar harga.
@@ -21,7 +25,7 @@ class ChatRoomPage extends StatefulWidget {
     this.imagePicker,
   });
 
-  final ChatApi api;
+  final ChatRepository api;
   final String token;
   final Conversation conversation;
 
@@ -44,7 +48,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   String? _error;
   Timer? _poll;
 
-  ChatApi get _api => widget.api;
+  ChatRepository get _api => widget.api;
   String get _token => widget.token;
 
   @override
@@ -71,8 +75,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     });
     try {
       final results = await Future.wait([
-        _api.fetchMessages(_token, _conversation.id),
-        _api.fetchConversation(_token, _conversation.id),
+        GetMessages(_api)(_token, _conversation.id),
+        GetConversation(_api)(_token, _conversation.id),
       ]);
       if (!mounted) return;
       setState(() {
@@ -92,7 +96,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   Future<void> _refresh() async {
     if (_loading || _error != null) return;
     try {
-      final rows = await _api.fetchMessages(_token, _conversation.id);
+      final rows = await GetMessages(_api)(_token, _conversation.id);
       if (mounted) setState(() => _messages = rows);
     } catch (error) {
       if (mounted) _handleSession(error);
@@ -101,8 +105,10 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
 
   Future<void> _refreshConversation() async {
     try {
-      final conversation =
-          await _api.fetchConversation(_token, _conversation.id);
+      final conversation = await GetConversation(_api)(
+        _token,
+        _conversation.id,
+      );
       if (mounted) setState(() => _conversation = conversation);
     } catch (_) {
       // Info chat lama tetap dipakai.
@@ -120,8 +126,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     return true;
   }
 
-  void _toast(String message) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(message)));
+  void _toast(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
 
   Future<void> _deliver(Future<ChatMessage> Function() send) async {
     if (_sending) return;
@@ -129,10 +136,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     try {
       final message = await send();
       if (!mounted) return;
-      setState(() => _messages = [
-            ..._messages.where((m) => m.id != message.id),
-            message,
-          ]);
+      setState(
+        () => _messages = [
+          ..._messages.where((m) => m.id != message.id),
+          message,
+        ],
+      );
     } catch (error) {
       if (mounted && !_handleSession(error)) _toast('$error');
       rethrow;
@@ -145,7 +154,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     final body = _input.text.trim();
     if (body.isEmpty) return;
     try {
-      await _deliver(() => _api.sendText(_token, _conversation.id, body));
+      await _deliver(
+        () => SendTextMessage(_api)(_token, _conversation.id, body),
+      );
       _input.clear();
     } catch (_) {
       // Teks dibiarkan di kolom supaya bisa dikirim ulang.
@@ -153,12 +164,13 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   }
 
   Future<void> _sendImage() async {
-    final picker = widget.imagePicker ??
+    final picker =
+        widget.imagePicker ??
         () => ImagePicker().pickImage(
-              source: ImageSource.gallery,
-              maxWidth: 1600,
-              imageQuality: 85,
-            );
+          source: ImageSource.gallery,
+          maxWidth: 1600,
+          imageQuality: 85,
+        );
     final file = await picker();
     if (file == null || !mounted) return;
     final bytes = await file.readAsBytes();
@@ -168,7 +180,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     }
     try {
       await _deliver(
-        () => _api.sendImage(_token, _conversation.id, bytes, file.name),
+        () => SendImage(_api)(_token, _conversation.id, bytes, file.name),
       );
     } catch (_) {}
   }
@@ -180,7 +192,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     );
     if (price == null || !mounted) return;
     try {
-      await _deliver(() => _api.sendOffer(_token, _conversation.id, price));
+      await _deliver(() => SendOffer(_api)(_token, _conversation.id, price));
     } catch (_) {}
   }
 
@@ -188,19 +200,23 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     if (_answering.contains(offer.id)) return;
     setState(() => _answering.add(offer.id));
     try {
-      final updated = await _api.respondOffer(
+      final updated = await RespondToOffer(_api)(
         _token,
         _conversation.id,
         offer.id,
         accept: accept,
       );
       if (!mounted) return;
-      setState(() => _messages = [
-            for (final m in _messages) m.id == updated.id ? updated : m,
-          ]);
-      _toast(accept
-          ? 'Penawaran diterima. Buyer bisa checkout dengan harga ini.'
-          : 'Penawaran ditolak.');
+      setState(
+        () => _messages = [
+          for (final m in _messages) m.id == updated.id ? updated : m,
+        ],
+      );
+      _toast(
+        accept
+            ? 'Penawaran diterima. Buyer bisa checkout dengan harga ini.'
+            : 'Penawaran ditolak.',
+      );
       _refreshConversation();
     } catch (error) {
       if (mounted && !_handleSession(error)) _toast('$error');
@@ -223,14 +239,18 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(conversation.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  Text(conversation.subject,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall),
+                  Text(
+                    conversation.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    conversation.subject,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ],
               ),
             ),
@@ -286,9 +306,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         final message = rows[index];
         return MessageBubble(
           message: message,
-          canAnswer: _conversation.isSeller &&
-              !message.mine &&
-              message.isPendingOffer,
+          canAnswer:
+              _conversation.isSeller && !message.mine && message.isPendingOffer,
           answering: _answering.contains(message.id),
           onAnswer: (accept) => _answerOffer(message, accept),
         );
@@ -311,8 +330,10 @@ class _ProductStrip extends StatelessWidget {
         border: Border(bottom: BorderSide(color: GaiaTheme.line)),
       ),
       child: item == null
-          ? Text('Listing ini sudah tidak tersedia.',
-              style: Theme.of(context).textTheme.bodySmall)
+          ? Text(
+              'Listing ini sudah tidak tersedia.',
+              style: Theme.of(context).textTheme.bodySmall,
+            )
           : Row(
               children: [
                 _Thumb(url: item.imageUrl, size: 44),
@@ -321,14 +342,19 @@ class _ProductStrip extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall),
-                      Text(formatRupiah(item.price),
-                          style: const TextStyle(
-                              color: GaiaTheme.olive,
-                              fontWeight: FontWeight.w700)),
+                      Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      Text(
+                        formatRupiah(item.price),
+                        style: const TextStyle(
+                          color: GaiaTheme.olive,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -354,61 +380,63 @@ class _Composer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        child: SafeArea(
-          top: false,
-          child: Container(
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: GaiaTheme.line)),
-            ),
-            padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'Kirim foto',
-                  onPressed: sending ? null : onImage,
-                  icon: const Icon(Icons.photo_outlined),
-                ),
-                if (canOffer)
-                  IconButton(
-                    tooltip: 'Ajukan penawaran',
-                    onPressed: sending ? null : onOffer,
-                    icon: const Icon(Icons.local_offer_outlined),
-                  ),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: 2000,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => onSend(),
-                    decoration: const InputDecoration(
-                      hintText: 'Tulis pesan...',
-                      isDense: true,
-                      counterText: '',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                IconButton.filled(
-                  tooltip: 'Kirim',
-                  onPressed: sending ? null : onSend,
-                  icon: sending
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.send),
-                ),
-              ],
-            ),
-          ),
+    color: Colors.white,
+    child: SafeArea(
+      top: false,
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: GaiaTheme.line)),
         ),
-      );
+        padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Kirim foto',
+              onPressed: sending ? null : onImage,
+              icon: const Icon(Icons.photo_outlined),
+            ),
+            if (canOffer)
+              IconButton(
+                tooltip: 'Ajukan penawaran',
+                onPressed: sending ? null : onOffer,
+                icon: const Icon(Icons.local_offer_outlined),
+              ),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: 2000,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => onSend(),
+                decoration: const InputDecoration(
+                  hintText: 'Tulis pesan...',
+                  isDense: true,
+                  counterText: '',
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton.filled(
+              tooltip: 'Kirim',
+              onPressed: sending ? null : onSend,
+              icon: sending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.send),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _OfferDialog extends StatefulWidget {
@@ -440,41 +468,41 @@ class _OfferDialogState extends State<_OfferDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Ajukan penawaran'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (widget.listPrice != null)
-              Text('Harga listing ${formatRupiah(widget.listPrice!)}'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _price,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                prefixText: 'Rp ',
-                labelText: 'Harga tawaran',
-                errorText: _error,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Kalau seller menerima, harga ini dipakai saat checkout.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Batal'),
+    title: const Text('Ajukan penawaran'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.listPrice != null)
+          Text('Harga listing ${formatRupiah(widget.listPrice!)}'),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _price,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onSubmitted: (_) => _submit(),
+          decoration: InputDecoration(
+            prefixText: 'Rp ',
+            labelText: 'Harga tawaran',
+            errorText: _error,
           ),
-          FilledButton(onPressed: _submit, child: const Text('Kirim')),
-        ],
-      );
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Kalau seller menerima, harga ini dipakai saat checkout.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Batal'),
+      ),
+      FilledButton(onPressed: _submit, child: const Text('Kirim')),
+    ],
+  );
 }
 
 class MessageBubble extends StatelessWidget {
@@ -504,9 +532,11 @@ class MessageBubble extends StatelessWidget {
               color: GaiaTheme.soft,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(message.body,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall),
+            child: Text(
+              message.body,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
         ),
       );
@@ -532,8 +562,9 @@ class MessageBubble extends StatelessWidget {
           ),
         ),
         child: Column(
-          crossAxisAlignment:
-              mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment: mine
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             _content(context, fg),
@@ -577,11 +608,15 @@ class MessageBubble extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product?.title ?? 'Produk sudah tidak tersedia',
-                      style: TextStyle(color: fg, fontWeight: FontWeight.w600)),
+                  Text(
+                    product?.title ?? 'Produk sudah tidak tersedia',
+                    style: TextStyle(color: fg, fontWeight: FontWeight.w600),
+                  ),
                   if (product != null)
-                    Text(formatRupiah(product.price),
-                        style: TextStyle(color: fg)),
+                    Text(
+                      formatRupiah(product.price),
+                      style: TextStyle(color: fg),
+                    ),
                 ],
               ),
             ),
@@ -628,9 +663,14 @@ class MessageBubble extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Text(label,
-              style: TextStyle(
-                  color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
         if (canAnswer) ...[
           const SizedBox(height: 8),
@@ -671,11 +711,13 @@ class _Thumb extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: url == null
           ? placeholder
-          : Image.network(url!,
+          : Image.network(
+              url!,
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => placeholder),
+              errorBuilder: (_, _, _) => placeholder,
+            ),
     );
   }
 }
@@ -688,14 +730,14 @@ class ChatStartButton extends StatefulWidget {
 
   final int? productId;
   final int? orderId;
-  final ChatApi? api;
+  final ChatRepository? api;
 
   @override
   State<ChatStartButton> createState() => _ChatStartButtonState();
 }
 
 class _ChatStartButtonState extends State<ChatStartButton> {
-  late final ChatApi _api = widget.api ?? ChatApi();
+  late final ChatRepository _api = widget.api ?? ChatApi();
   bool _busy = false;
 
   @override
@@ -709,27 +751,24 @@ class _ChatStartButtonState extends State<ChatStartButton> {
     final token = session?.api.token;
     final messenger = ScaffoldMessenger.of(context);
     if (token == null) {
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Masuk melalui tab Akun untuk memulai chat.'),
-      ));
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Masuk melalui tab Akun untuk memulai chat.'),
+        ),
+      );
       return;
     }
     setState(() => _busy = true);
     try {
-      final conversation = await _api.start(
+      final conversation = await StartConversation(_api)(
         token,
         productId: widget.productId,
         orderId: widget.orderId,
       );
       if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ChatRoomPage(
-            api: _api,
-            token: token,
-            conversation: conversation,
-          ),
-        ),
+      await context.push<void>(
+        GaiaRoutes.chatRoom(conversation.id),
+        extra: (api: _api, token: token, conversation: conversation),
       );
     } catch (error) {
       if (error is ChatApiException &&
@@ -745,14 +784,14 @@ class _ChatStartButtonState extends State<ChatStartButton> {
 
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
-        onPressed: _busy ? null : _start,
-        icon: _busy
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.chat_bubble_outline),
-        label: Text(widget.orderId != null ? 'Tanya Gaia Care' : 'Chat Seller'),
-      );
+    onPressed: _busy ? null : _start,
+    icon: _busy
+        ? const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.chat_bubble_outline),
+    label: Text(widget.orderId != null ? 'Tanya Gaia Care' : 'Chat Seller'),
+  );
 }

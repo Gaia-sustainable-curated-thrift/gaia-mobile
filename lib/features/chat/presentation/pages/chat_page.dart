@@ -1,18 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../../core/routing/gaia_routes.dart';
+import 'package:go_router/go_router.dart';
 
-import '../models/chat.dart';
-import '../services/chat_api.dart';
-import '../services/user_session.dart';
-import '../theme/gaia_theme.dart';
-import 'chat_room_page.dart';
+import '../../domain/entities/chat.dart';
+import '../../data/chat_api.dart';
+import '../../domain/repositories/chat_repository.dart';
+import '../../domain/usecases/chat_usecases.dart';
+import '../../../user/data/user_session.dart';
+import '../../../../core/theme/gaia_theme.dart';
 
 /// Inbox modul Chat: daftar percakapan user dengan seller, buyer, dan Gaia Care.
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key, this.api, this.pollInterval});
 
-  final ChatApi? api;
+  final ChatRepository? api;
 
   /// Jeda refresh otomatis inbox. null = 15 detik.
   final Duration? pollInterval;
@@ -22,12 +25,15 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> {
-  late final ChatApi _api = widget.api ?? ChatApi();
+  late final ChatRepository _api = widget.api ?? ChatApi();
   final _search = TextEditingController();
   late UserSession _session;
   String? _token;
   List<Conversation> _rows = const [];
-  bool _started = false, _loading = false, _unreadOnly = false, _starting = false;
+  bool _started = false,
+      _loading = false,
+      _unreadOnly = false,
+      _starting = false;
   String? _error;
   Timer? _poll;
 
@@ -70,7 +76,7 @@ class _ChatPageState extends State<ChatPage> {
       });
     }
     try {
-      final rows = await _api.fetchConversations(
+      final rows = await GetConversations(_api)(
         token,
         query: _search.text.trim(),
         unreadOnly: _unreadOnly,
@@ -102,14 +108,9 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _open(Conversation conversation) async {
     final token = _token;
     if (token == null) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ChatRoomPage(
-          api: _api,
-          token: token,
-          conversation: conversation,
-        ),
-      ),
+    await context.push<void>(
+      GaiaRoutes.chatRoom(conversation.id),
+      extra: (api: _api, token: token, conversation: conversation),
     );
     if (mounted) _load(silent: true);
   }
@@ -119,7 +120,7 @@ class _ChatPageState extends State<ChatPage> {
     if (token == null || _starting) return;
     setState(() => _starting = true);
     try {
-      final conversation = await _api.start(token);
+      final conversation = await StartConversation(_api)(token);
       if (mounted) await _open(conversation);
     } catch (error) {
       if (mounted && !_sessionExpired(error, token)) {
@@ -143,8 +144,7 @@ class _ChatPageState extends State<ChatPage> {
       return const ChatInfoState(
         icon: Icons.lock_outline,
         title: 'Masuk untuk membuka chat',
-        message:
-            'Masuk lewat tab Akun untuk ngobrol dengan seller, menawar harga, dan menghubungi Gaia Care.',
+        message: 'Masuk lewat tab Akun untuk ngobrol dengan seller, menawar harga, dan menghubungi Gaia Care.',
       );
     }
     return Column(
@@ -155,8 +155,10 @@ class _ChatPageState extends State<ChatPage> {
           child: Row(
             children: [
               Expanded(
-                child: Text('Pesan',
-                    style: Theme.of(context).textTheme.headlineSmall),
+                child: Text(
+                  'Pesan',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
               ),
               OutlinedButton.icon(
                 onPressed: _starting ? null : _startSupport,
@@ -234,8 +236,8 @@ class _ChatPageState extends State<ChatPage> {
         title: searching
             ? 'Tidak ada chat yang cocok'
             : _unreadOnly
-                ? 'Semua pesan sudah dibaca'
-                : 'Belum ada percakapan',
+            ? 'Semua pesan sudah dibaca'
+            : 'Belum ada percakapan',
         message: searching || _unreadOnly
             ? 'Coba kata kunci atau filter lain.'
             : 'Tekan "Chat Seller" di detail produk, atau hubungi Gaia Care.',
@@ -294,7 +296,9 @@ class ConversationTile extends StatelessWidget {
             style: textTheme.bodySmall?.copyWith(color: GaiaTheme.olive),
           ),
           Text(
-            conversation.preview.isEmpty ? 'Belum ada pesan' : conversation.preview,
+            conversation.preview.isEmpty
+                ? 'Belum ada pesan'
+                : conversation.preview,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: textTheme.bodyMedium?.copyWith(
@@ -331,14 +335,16 @@ class ChatAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CircleAvatar(
-        radius: radius,
-        backgroundColor: GaiaTheme.soft,
-        foregroundColor: GaiaTheme.oliveDark,
-        child: conversation.kind == 'product'
-            ? Text(conversation.initials,
-                style: const TextStyle(fontWeight: FontWeight.w700))
-            : const Icon(Icons.support_agent_outlined),
-      );
+    radius: radius,
+    backgroundColor: GaiaTheme.soft,
+    foregroundColor: GaiaTheme.oliveDark,
+    child: conversation.kind == 'product'
+        ? Text(
+            conversation.initials,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          )
+        : const Icon(Icons.support_agent_outlined),
+  );
 }
 
 class ChatInfoState extends StatelessWidget {
@@ -357,32 +363,36 @@ class ChatInfoState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 56, color: GaiaTheme.olive),
-              const SizedBox(height: 12),
-              Text(title,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 6),
-              Text(message,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium),
-              if (onRetry != null) ...[
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: onRetry,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Muat ulang'),
-                ),
-              ],
-            ],
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 56, color: GaiaTheme.olive),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-        ),
-      );
+          const SizedBox(height: 6),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Muat ulang'),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 /// Jam (HH:mm) kalau hari ini, selain itu tanggal (dd/mm).

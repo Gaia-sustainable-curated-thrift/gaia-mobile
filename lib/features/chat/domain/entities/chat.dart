@@ -11,16 +11,6 @@ class ChatProduct {
   final String title;
   final int price;
   final String? imageUrl;
-
-  static ChatProduct? fromJson(Object? json) {
-    if (json is! Map<String, dynamic>) return null;
-    return ChatProduct(
-      id: json['id'] as int,
-      title: json['title'] as String? ?? 'Produk',
-      price: (json['price'] as num?)?.toInt() ?? 0,
-      imageUrl: json['image'] as String?,
-    );
-  }
 }
 
 /// Satu baris inbox dari `GET /api/chat/conversations/`.
@@ -61,24 +51,10 @@ class Conversation {
 
   /// Label kecil di bawah judul: nama produk, nomor pesanan, atau bantuan.
   String get subject => switch (kind) {
-        'order' => 'Pesanan #${orderNumber ?? ''}',
-        'support' => 'Bantuan Gaia Care',
-        _ => product?.title ?? 'Produk tidak tersedia',
-      };
-
-  factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
-        id: json['id'] as int,
-        kind: json['kind'] as String? ?? 'product',
-        title: json['title'] as String? ?? 'Chat',
-        initials: json['initials'] as String? ?? '?',
-        preview: json['preview'] as String? ?? '',
-        lastAt: _parseTime(json['last_at']),
-        unread: (json['unread'] as num?)?.toInt() ?? 0,
-        role: json['role'] as String? ?? 'buyer',
-        canOffer: json['can_offer'] as bool? ?? false,
-        product: ChatProduct.fromJson(json['product']),
-        orderNumber: json['order_number'] as String?,
-      );
+    'order' => 'Pesanan #${orderNumber ?? ''}',
+    'support' => 'Bantuan Gaia Care',
+    _ => product?.title ?? 'Produk tidak tersedia',
+  };
 }
 
 /// Satu pesan dari `GET /api/chat/conversations/<id>/messages/`.
@@ -114,21 +90,4 @@ class ChatMessage {
   final ChatProduct? product;
 
   bool get isPendingOffer => kind == 'offer' && offerStatus == 'pending';
-
-  factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
-        id: json['id'] as int,
-        kind: json['kind'] as String? ?? 'text',
-        body: json['body'] as String? ?? '',
-        mine: json['mine'] as bool? ?? false,
-        read: json['read'] as bool? ?? false,
-        createdAt: _parseTime(json['created_at']),
-        sender: json['sender'] as String?,
-        imageUrl: json['image'] as String?,
-        offerPrice: (json['offer_price'] as num?)?.toInt(),
-        offerStatus: json['offer_status'] as String?,
-        product: ChatProduct.fromJson(json['product']),
-      );
 }
-
-DateTime _parseTime(Object? value) =>
-    DateTime.tryParse(value as String? ?? '')?.toLocal() ?? DateTime.now();
