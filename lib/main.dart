@@ -2,16 +2,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import 'pages/product_home_page.dart';
-import 'pages/chat_page.dart';
-import 'pages/account_page.dart';
-import 'pages/user/account_sections.dart';
-import 'pages/product_listing_page.dart';
-import 'design_system/gaia_design.dart';
-import 'services/user_session.dart';
-import 'services/bag_service.dart';
-import 'pages/bag_actions.dart';
-import 'theme/gaia_theme.dart';
+import 'app_router.dart';
+import 'features/product/presentation/pages/product_home_page.dart';
+import 'features/chat/presentation/pages/chat_page.dart';
+import 'features/user/presentation/pages/account_page.dart';
+import 'features/product/presentation/pages/product_listing_page.dart';
+import 'core/design_system/gaia_design.dart';
+import 'features/user/data/user_session.dart';
+import 'features/bag/presentation/state/bag_service.dart';
+import 'features/bag/presentation/widgets/bag_actions.dart';
+import 'core/theme/gaia_theme.dart';
 
 void main() {
   runApp(const MyApp());
@@ -41,6 +41,12 @@ class _MyAppState extends State<MyApp> {
   final ValueNotifier<int> _selected = ValueNotifier(0);
   final _homeScroll = ScrollController();
 
+  // Semua halaman terdaftar di app_router.dart; "/" adalah halaman utama bertab.
+  late final _router = buildGaiaRouter(
+    navigatorKey: _navigatorKey,
+    home: (_) => MainPage(selected: _selected, homeScroll: _homeScroll),
+  );
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +57,7 @@ class _MyAppState extends State<MyApp> {
   void dispose() {
     _bag.dispose();
     _session.dispose();
+    _router.dispose();
     _homeScroll.dispose();
     _selected.dispose();
     super.dispose();
@@ -62,9 +69,9 @@ class _MyAppState extends State<MyApp> {
       session: _session,
       child: BagScope(
         bag: _bag,
-        child: MaterialApp(
+        child: MaterialApp.router(
           title: 'GAIA Mobile',
-          navigatorKey: _navigatorKey,
+          routerConfig: _router,
           debugShowCheckedModeBanner: false,
           theme: GaiaTheme.light,
           builder: (context, child) => Scaffold(
@@ -109,7 +116,6 @@ class _MyAppState extends State<MyApp> {
               ),
             ),
           ),
-          home: MainPage(selected: _selected, homeScroll: _homeScroll),
         ),
       ),
     );
@@ -133,7 +139,6 @@ class _MainPageState extends State<MainPage> {
   // RepaintBoundary: saat tab bergeser di atasnya, Home tidak digambar ulang.
   late final Widget _home = RepaintBoundary(
     child: ProductHomePage(
-      onWishlist: () => openWishlist(context),
       onBag: () => openShoppingBag(context),
       scrollController: widget.homeScroll,
     ),

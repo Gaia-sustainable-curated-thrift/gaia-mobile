@@ -15,7 +15,7 @@ memakai warna, font, dan logo dari website GAIA.
 
 ## Tampilan GAIA
 
-Tema bersama ada di `lib/theme/gaia_theme.dart`. Halaman Review memakai latar
+Tema bersama ada di `lib/core/theme/gaia_theme.dart`. Halaman Review memakai latar
 krem, kartu putih, filter hijau zaitun, dan tombol tulis/simpan burgundy.
 Form tetap bisa digulir ketika keyboard muncul.
 
@@ -37,10 +37,10 @@ Perubahan mencakup tema, header/navigasi bersama, dan dua halaman Review.
 
 | File | Tanggung jawab | Kalimat penjelasan saat demo |
 | --- | --- | --- |
-| `lib/models/review.dart` | Mengubah JSON menjadi `Review`, `ReviewOrder`, dan hasil per halaman. | Model membuat data API mudah dipakai oleh widget. |
-| `lib/services/review_api.dart` | Mengirim HTTP GET/POST/PATCH/DELETE, token, JSON, dan menerjemahkan error. | Service memisahkan komunikasi server dari tampilan. |
-| `lib/pages/review_page.dart` | Membaca review, memilih Semua review/Review saya, membuka form, menghapus, dan berpindah halaman. | Halaman memanggil service lalu menampilkan hasilnya. |
-| `lib/pages/reviews/review_form.dart` | Memilih pesanan, memvalidasi rating/judul/komentar, dan mengirim tambah/edit. | Satu form dipakai dua mode; keberadaan review menentukan tambah atau edit. |
+| `lib/features/review/domain/entities/review.dart` | Mengubah JSON menjadi `Review`, `ReviewOrder`, dan hasil per halaman. | Model membuat data API mudah dipakai oleh widget. |
+| `lib/features/review/data/review_api.dart` | Mengirim HTTP GET/POST/PATCH/DELETE, token, JSON, dan menerjemahkan error. | Service memisahkan komunikasi server dari tampilan. |
+| `lib/features/review/presentation/pages/review_page.dart` | Membaca review, memilih Semua review/Review saya, membuka form, menghapus, dan berpindah halaman. | Halaman memanggil service lalu menampilkan hasilnya. |
+| `lib/features/review/presentation/pages/review_form.dart` | Memilih pesanan, memvalidasi rating/judul/komentar, dan mengirim tambah/edit. | Satu form dipakai dua mode; keberadaan review menentukan tambah atau edit. |
 
 Urutan data saat membaca:
 
