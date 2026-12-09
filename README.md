@@ -116,6 +116,9 @@ buyer bisa memilih pesanan selesai untuk menulis review, lalu mengedit atau
 menghapus review sendiri. Formnya berisi rating 1-5, judul, dan komentar.
 
 Flutter menggunakan token dari `UserSession` yang sama dengan modul akun.
+Halaman Review dibuka melalui menu Account/Akun, lalu Review & Rating.
+Jika sesi mobile berakhir, sesi login dibersihkan dan pengguna diminta masuk
+kembali. Penolakan edit/hapus karena bukan penulis tidak menghapus sesi login.
 `ReviewApi` mengirim request secara asinkron. Respons JSON diubah menjadi model
 `Review` dan `ReviewOrder`, lalu ditampilkan oleh widget. `FutureBuilder`
 menangani loading, error, dan data, sedangkan `setState` memperbarui tampilan
@@ -152,7 +155,8 @@ memerlukan header `Authorization: Token <token>` dari modul User.
 
 ### Pengujian dan cara menjalankan
 
-Hasil pengujian: 108 tes modul `reviews` di backend dan 30 tes Flutter lulus.
+Pada pemeriksaan sebelumnya, 108 tes modul `reviews` di backend lulus.
+Pada 9 Desember 2026, seluruh 65 tes Flutter lulus, termasuk 19 tes khusus Review.
 `flutter analyze --no-pub` tidak menemukan masalah. Tes backend dan browser di
 GitHub Actions pada PR #40 juga berhasil. Tes Flutter mencakup validasi form,
 error API, tombol edit/hapus sesuai akun, logout saat request berjalan, dan
