@@ -258,7 +258,10 @@ class _AccountFormState extends State<_AccountForm> {
           .showSnackBar(SnackBar(content: Text(warning)));
     }
     final navigator = Navigator.of(context);
-    if (!widget.returnToPrevious) {
+    final router = GoRouter.maybeOf(context);
+    if (!navigator.canPop() && router != null) {
+      router.go(GaiaRoutes.home);
+    } else if (!widget.returnToPrevious) {
       navigator.popUntil((route) => route.isFirst);
     } else if (widget.mode == _Mode.register) {
       navigator.pop(true);
