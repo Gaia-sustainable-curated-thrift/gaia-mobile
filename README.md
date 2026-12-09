@@ -8,7 +8,7 @@
 | **Desain (Figma)** | [GAIA di Figma](https://www.figma.com/design/gTTsLkfL1qaaPdEomnRfKf/Gaia?node-id=1-4&t=iqtO4rdqrZvjgzCn-1) |
 | **Repositori web / backend** | [Gaia](https://github.com/Gaia-sustainable-curated-thrift/Gaia) |
 | **Repositori mobile** | [gaia-mobile](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile) |
-| **APK** | [Unduh APK v1.0.1](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile/releases/download/v1.0.1/app-release.apk) |
+| **APK** | [Unduh APK v1.0.4](https://github.com/Gaia-sustainable-curated-thrift/gaia-mobile/releases/download/v1.0.4/app-release.apk) |
 | **Video demo** | [Tonton demo GAIA Mobile di YouTube](https://youtu.be/KKXWBSfDbn8) |
 
 ## Daftar Isi
